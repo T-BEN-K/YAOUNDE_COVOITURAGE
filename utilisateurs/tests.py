@@ -34,6 +34,103 @@ class UtilisateurTest(TestCase):
         self.assertTrue(admin.is_superuser)
         self.assertTrue(admin.check_password("Temporary-Admin-2026!"))
 
+    def test_real_authentication_redirects_administrator_to_custom_dashboard(self):
+        admin = Utilisateur.objects.create_user(
+            username="admin-real-login",
+            password="Covoiturage-2026!",
+            role=Utilisateur.Role.ADMINISTRATEUR,
+            is_staff=True,
+            is_superuser=True,
+        )
+        response = self.client.post(
+            reverse("connexion"),
+            {"username": admin.username, "password": "Covoiturage-2026!"},
+            follow=True,
+        )
+        self.assertRedirects(
+            response,
+            reverse("admin_dashboard"),
+            fetch_redirect_response=True,
+        )
+
+    def test_real_authentication_can_enter_django_admin_with_admin_account(self):
+        admin = Utilisateur.objects.create_superuser(
+            username="django-admin-real-login",
+            email="django-admin-real@example.com",
+            password="Covoiturage-2026!",
+            role=Utilisateur.Role.ADMINISTRATEUR,
+        )
+        response = self.client.post(
+            reverse("connexion"),
+            {
+                "username": admin.username,
+                "password": "Covoiturage-2026!",
+                "next": "/admin/",
+            },
+        )
+        self.assertRedirects(
+            response,
+            "/admin/",
+            fetch_redirect_response=False,
+        )
+
+    def test_real_authentication_redirects_conductor_to_conductor_dashboard(self):
+        conducteur = Utilisateur.objects.create_user(
+            username="conducteur-real-login",
+            password="Covoiturage-2026!",
+            role=Utilisateur.Role.CONDUCTEUR,
+        )
+        response = self.client.post(
+            reverse("connexion"),
+            {"username": conducteur.username, "password": "Covoiturage-2026!"},
+            follow=True,
+        )
+        self.assertRedirects(
+            response,
+            reverse("conducteur_dashboard"),
+            fetch_redirect_response=True,
+        )
+
+    def test_real_authentication_redirects_passenger_to_passenger_dashboard(self):
+        passager = Utilisateur.objects.create_user(
+            username="passager-real-login",
+            password="Covoiturage-2026!",
+            role=Utilisateur.Role.PASSAGER,
+        )
+        response = self.client.post(
+            reverse("connexion"),
+            {"username": passager.username, "password": "Covoiturage-2026!"},
+            follow=True,
+        )
+        self.assertRedirects(
+            response,
+            reverse("passager_dashboard"),
+            fetch_redirect_response=True,
+        )
+
+    def test_conductor_and_passenger_cannot_open_custom_admin_dashboard(self):
+        for role, username in (
+            (Utilisateur.Role.CONDUCTEUR, "conducteur-no-admin"),
+            (Utilisateur.Role.PASSAGER, "passager-no-admin"),
+        ):
+            with self.subTest(role=role):
+                user = Utilisateur.objects.create_user(
+                    username=username,
+                    password="Covoiturage-2026!",
+                    role=role,
+                )
+                self.client.post(
+                    reverse("connexion"),
+                    {"username": username, "password": "Covoiturage-2026!"},
+                )
+                response = self.client.get(reverse("admin_dashboard"))
+                self.assertRedirects(
+                    response,
+                    reverse("tableau_bord"),
+                    fetch_redirect_response=False,
+                )
+                self.client.logout()
+
     @override_settings(MEDIA_UPLOADS_ENABLED=False)
     def test_profile_photo_field_is_disabled_without_persistent_media_storage(self):
         self.assertNotIn("photo", ProfilForm().fields)

@@ -1,84 +1,18 @@
 {% extends "base.html" %}
+{% block title %}Connexion{% endblock %}
 {% block content %}
-<section class="hero">
-    <div class="hero-copy">
-        <span class="eyebrow">La mobilité partagée à Yaoundé</span>
-        <h1>Voyagez simplement à travers <strong>Yaoundé</strong></h1>
-        <p>Trouvez un conducteur vérifié, choisissez votre ligne et partagez le trajet en toute simplicité.</p>
-        <div class="hero-actions">
-            <a class="primary-button" href="{% url 'rechercher_trajets' %}">Trouver un trajet <span aria-hidden="true">→</span></a>
-            <a class="text-link" href="#comment-ca-marche">Comment ça marche ?</a>
-        </div>
-    </div>
-    <div class="hero-card" id="connexion">
-        <div class="hero-card-heading">
-            <div>
-                <span class="eyebrow">Accès à l'application</span>
-                <h2>Connexion</h2>
-            </div>
-        </div>
+<section class="container login-home">
+    <div class="form-card card login-card">
+        <span class="eyebrow">Yaoundé Covoiturage</span>
+        <h1>Connexion</h1>
+        <p class="form-intro">Connectez-vous pour accéder à votre espace passager, conducteur ou administrateur.</p>
         {% if not user.is_authenticated %}
         <form method="post" action="{% url 'connexion' %}">
             {% csrf_token %}
             {{ connexion_form.as_p }}
             <button type="submit">Se connecter</button>
         </form>
-        <div class="hero-actions">
-            <a class="text-link" href="{% url 'inscription' %}">Créer un compte passager ou conducteur</a>
-            <a class="text-link" href="{% url 'connexion' %}?next=/admin/">Accès administrateur</a>
-        </div>
         {% endif %}
-    </div>
-</section>
-<section class="container section" id="lignes">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">Nos destinations</span>
-            <h2>Choisissez votre ligne</h2>
-            <p>Consultez les trajets publiés et les axes desservis autour de Yaoundé.</p>
-        </div>
-        <a class="text-link" href="{% url 'rechercher_trajets' %}">Tous les trajets <span aria-hidden="true">→</span></a>
-    </div>
-    <div class="grid grid-3">
-        {% for ligne in lignes %}
-        <article class="card line-card">
-            <h3>{{ ligne.nom }}</h3>
-            <p>{{ ligne.description|default:"Une ligne de covoiturage desservant Yaoundé et ses environs." }}</p>
-            <a href="{% url 'rechercher_trajets' %}?ligne={{ ligne.id }}">Explorer cette ligne <span aria-hidden="true">→</span></a>
-        </article>
-        {% empty %}<p>Les lignes sont en cours de configuration.</p>{% endfor %}
-    </div>
-</section>
-<section class="container section" id="actualites">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">Restez informé</span>
-            <h2>Actualités</h2>
-        </div>
-        <a class="text-link" href="{% url 'annonces' %}">Toutes les annonces <span aria-hidden="true">→</span></a>
-    </div>
-    <div class="grid grid-3">
-        {% for annonce in annonces %}
-        <article class="card">
-            <span class="tag">Information</span>
-            <h3>{{ annonce.titre }}</h3>
-            <p class="card-copy">{{ annonce.contenu|truncatewords:30 }}</p>
-            <small class="muted">{{ annonce.publie_le|date:"d/m/Y" }}</small>
-        </article>
-        {% empty %}<p>Aucune annonce actuellement.</p>{% endfor %}
-    </div>
-</section>
-<section class="container section" id="comment-ca-marche">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">Simple et pratique</span>
-            <h2>Comment ça marche ?</h2>
-        </div>
-    </div>
-    <div class="grid grid-3">
-        <article class="card"><span class="tag">01 · Choisir</span><h3>Sélectionnez une ligne</h3><p class="card-copy">Parcourez les départs publiés ou choisissez votre axe, votre date et votre tranche horaire préférée.</p></article>
-        <article class="card"><span class="tag">02 · Demander</span><h3>Rejoignez la file d'attente</h3><p class="card-copy">Si aucun véhicule n'est encore disponible, votre demande est attribuée dans l'ordre d'arrivée dès qu'une place compatible se libère.</p></article>
-        <article class="card"><span class="tag">03 · Voyager</span><h3>Retrouvez votre conducteur</h3><p class="card-copy">Consultez le véhicule attribué, confirmez la prise en charge avec le conducteur puis évaluez votre trajet.</p></article>
     </div>
 </section>
 {% endblock %}

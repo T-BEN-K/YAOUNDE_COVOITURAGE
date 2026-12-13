@@ -660,6 +660,16 @@ button:not(.link-button):hover {
     padding: clamp(24px, 5vw, 42px);
 }
 
+.login-home {
+    min-height: calc(100vh - 220px);
+    display: grid;
+    place-items: center;
+}
+
+.login-card {
+    width: min(460px, 100%);
+}
+
 .form-card > h1 {
     margin: 0 0 8px;
     color: var(--green-900);
