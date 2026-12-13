@@ -34,6 +34,33 @@ class UtilisateurTest(TestCase):
         self.assertTrue(admin.is_superuser)
         self.assertTrue(admin.check_password("Temporary-Admin-2026!"))
 
+    def test_ensure_admin_preserves_matching_password_hash(self):
+        admin = Utilisateur.objects.create_superuser(
+            username="admin-no-reset",
+            email="old@example.com",
+            password="Temporary-Admin-2026!",
+        )
+        original_password_hash = admin.password
+        environment = {
+            "DJANGO_ADMIN_USERNAME": admin.username,
+            "DJANGO_ADMIN_PASSWORD": "Temporary-Admin-2026!",
+            "DJANGO_ADMIN_EMAIL": "new@example.com",
+        }
+        previous = {key: os.environ.get(key) for key in environment}
+        try:
+            os.environ.update(environment)
+            call_command("ensure_admin")
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+        admin.refresh_from_db()
+        self.assertEqual(admin.password, original_password_hash)
+        self.assertTrue(admin.check_password("Temporary-Admin-2026!"))
+        self.assertEqual(admin.role, Utilisateur.Role.ADMINISTRATEUR)
+
     def test_real_authentication_redirects_administrator_to_custom_dashboard(self):
         admin = Utilisateur.objects.create_user(
             username="admin-real-login",

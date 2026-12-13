@@ -18,7 +18,7 @@ class UtilisateurAdmin(UserAdmin):
 
     fieldsets = UserAdmin.fieldsets + (
         ("Informations complémentaires", {
-            "fields": ("role", "telephone")
+            "fields": ("role", "telephone", "adresse")
         }),
     )
 

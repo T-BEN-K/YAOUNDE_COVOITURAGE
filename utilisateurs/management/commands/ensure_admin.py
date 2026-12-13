@@ -36,7 +36,8 @@ class Command(BaseCommand):
         user.is_active = True
         if email:
             user.email = email
-        user.set_password(password)
+        if not user.check_password(password):
+            user.set_password(password)
         user.save()
         self.stdout.write(
             "Compte administrateur créé." if created else "Compte administrateur mis à jour."
