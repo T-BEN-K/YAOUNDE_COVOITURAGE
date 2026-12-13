@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Files de véhicules{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Surveillance des départs</span>
+            <h1>Disponibilités et files d'attente</h1>
+            <p>Les données affichées proviennent de SQLite et s'actualisent toutes les 15 secondes.</p>
+        </div>
+    </div>
+    <form method="get" class="card filter-form" aria-label="Filtrer les disponibilités">
+        <div class="filter-field">
+            <label for="date">Date du service</label>
+            <input id="date" name="date" type="date" value="{{ date_service|date:'Y-m-d' }}">
+        </div>
+        <div class="filter-field">
+            <label for="ligne">Trajet</label>
+            <select id="ligne" name="ligne">
+                <option value="">Tous les trajets</option>
+                {% for ligne in lignes %}
+                    <option value="{{ ligne.id }}" {% if ligne_selectionnee == ligne.id|stringformat:"s" %}selected{% endif %}>{{ ligne.nom }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit">Afficher la file</button>
+    </form>
+
+    <section class="dashboard-section" aria-labelledby="waiting-requests-heading">
+        <h2 id="waiting-requests-heading">Demandes passagers en attente</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Passager</th><th>Ligne</th><th>Date souhaitée</th><th>Tranche</th><th>Demandée le</th></tr>
+                </thead>
+                <tbody>
+                    {% for demande in demandes_en_attente %}
+                        <tr>
+                            <td>{{ demande.passager.get_full_name|default:demande.passager.username }}</td>
+                            <td>{{ demande.ligne.nom }}</td>
+                            <td>{{ demande.date_service|date:"d/m/Y" }}</td>
+                            <td>{% if demande.regle_horaire %}{{ demande.regle_horaire.heure_ouverture|time:"H:i" }}–{{ demande.regle_horaire.heure_fermeture|time:"H:i" }}{% else %}Sans préférence{% endif %}</td>
+                            <td>{{ demande.date_demande|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5">Aucune demande en attente pour ces filtres.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="table-wrap dashboard-section">
+        <table>
+            <thead>
+                <tr>
+                    <th>Trajet / tranche</th>
+                    <th>Conducteur / véhicule</th>
+                    <th>Déclaration</th>
+                    <th>Départ</th>
+                    <th>Rang</th>
+                    <th>Places</th>
+                    <th>Passagers attribués</th>
+                    <th>Disponibilité / embarquement / course</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for disponibilite in disponibilites %}
+                    <tr>
+                        <td>
+                            <strong>{{ disponibilite.ligne.nom }}</strong><br>
+                            {% if disponibilite.regle_horaire %}
+                                {{ disponibilite.regle_horaire.heure_ouverture|time:"H:i" }}–{{ disponibilite.regle_horaire.heure_fermeture|time:"H:i" }}
+                            {% else %}Tranche historique non renseignée{% endif %}
+                        </td>
+                        <td>
+                            {{ disponibilite.conducteur.get_full_name|default:disponibilite.conducteur.username }}<br>
+                            {{ disponibilite.vehicule.marque }} {{ disponibilite.vehicule.modele }} · {{ disponibilite.vehicule.categorie.nom }}
+                        </td>
+                        <td>{% if disponibilite.date_declaration %}{{ disponibilite.date_declaration|date:"H:i:s" }}{% else %}Historique non renseigné{% endif %}</td>
+                        <td>{{ disponibilite.depart_prevu|date:"d/m/Y H:i" }}</td>
+                        <td>{% if disponibilite.rang_file %}{{ disponibilite.rang_file }}{% else %}—{% endif %}</td>
+                        <td>
+                            {% if disponibilite.trajet %}
+                                {{ disponibilite.trajet.places_restantes }} / {{ disponibilite.vehicule.capacite_max }}
+                            {% else %}
+                                {{ disponibilite.vehicule.capacite_max }} / {{ disponibilite.vehicule.capacite_max }}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ disponibilite.passagers_attribues }}
+                            {% if disponibilite.trajet %}
+                                {% for reservation in disponibilite.trajet.reservations.all %}
+                                    {% if reservation.statut != "ANNULEE" %}
+                                        <br>{{ reservation.passager.get_full_name|default:reservation.passager.username }}
+                                    {% endif %}
+                                {% endfor %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if disponibilite.active %}Active{% else %}Libérée{% endif %}
+                            {% if disponibilite.trajet %}
+                                <br>Course : {{ disponibilite.trajet.get_statut_display }}
+                                {% if disponibilite.trajet.reservations.exists %}
+                                    <br>Embarquement : {% if disponibilite.trajet.statut == "EN_COURS" %}confirmé{% else %}en attente{% endif %}
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8">Aucune disponibilité enregistrée pour ces filtres.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+<script>
+    window.setTimeout(function () {
+        window.location.reload();
+    }, 15000);
+</script>
+{% endblock %}

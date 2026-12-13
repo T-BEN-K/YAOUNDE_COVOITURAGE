@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Demander un trajet{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">File d'attribution automatique</span>
+            <h1>Demander une place</h1>
+            <p>Choisissez une ligne et une date. La tranche horaire est facultative : sans préférence, l'attribution suit les départs disponibles du plus tôt au plus tard. Les passagers restent servis dans l'ordre d'arrivée.</p>
+        </div>
+    </div>
+    <form method="post" class="card form-card">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="errornote" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        {% for field in form %}
+            <div class="filter-field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                {% for error in field.errors %}<p class="errornote" role="alert">{{ error }}</p>{% endfor %}
+            </div>
+        {% endfor %}
+        <p class="card-copy">Une fois attribuée, la réservation apparaîtra dans votre espace passager avec le conducteur, le véhicule et le tarif.</p>
+        <div class="actions">
+            <button type="submit">Enregistrer ma demande</button>
+            <a class="action-button" href="{% url 'passager_dashboard' %}">Retour à mon espace</a>
+        </div>
+    </form>
+</section>
+<script>
+    (function () {
+        const line = document.getElementById("id_ligne");
+        const date = document.getElementById("id_date_service");
+        const slot = document.getElementById("id_regle_horaire");
+        if (!line || !date || !slot) return;
+
+        function filterSlots() {
+            const day = date.value ? new Date(date.value + "T12:00:00").getDay() : null;
+            let selectedStillValid = false;
+            Array.from(slot.options).forEach(function (option) {
+                if (!option.dataset.ligne) return;
+                const visible = line.value
+                    && day !== null
+                    && option.dataset.ligne === line.value
+                    && Number(option.dataset.jour) === day;
+                option.hidden = !visible;
+                if (visible && option.selected) selectedStillValid = true;
+            });
+            if (!selectedStillValid) slot.value = "";
+        }
+
+        line.addEventListener("change", filterSlots);
+        date.addEventListener("change", filterSlots);
+        filterSlots();
+    }());
+</script>
+{% endblock %}

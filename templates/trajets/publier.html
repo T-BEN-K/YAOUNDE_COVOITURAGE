@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Publier un trajet{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="form-card card">
+        <span class="eyebrow">Espace conducteur</span>
+        <h1>Publier un trajet</h1>
+        <p class="form-intro">Choisissez une ligne, une variante et un véhicule vérifié. Le système propose le premier créneau après le délai minimal; vous pouvez aussi choisir manuellement une heure autorisée.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Publier le trajet</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

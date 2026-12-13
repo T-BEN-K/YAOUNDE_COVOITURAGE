@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Évaluer un trajet{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="form-card card">
+        <span class="eyebrow">Votre retour compte</span>
+        <h1>Évaluer le trajet</h1>
+        <p class="form-intro">Attribuez une note de 1 à 5 au conducteur et au véhicule. Votre avis aide les prochains passagers.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Publier mon évaluation</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

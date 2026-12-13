@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Annonces{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Informations utiles</span>
+            <h1>Annonces</h1>
+            <p>Retrouvez les informations récentes sur le service et ses lignes.</p>
+        </div>
+    </div>
+    <div class="grid grid-2">
+        {% for annonce in annonces %}
+            <article class="card">
+                <span class="tag">Publié le {{ annonce.publie_le|date:"d/m/Y" }}</span>
+                <h2>{{ annonce.titre }}</h2>
+                <p class="card-copy">{{ annonce.contenu }}</p>
+            </article>
+        {% empty %}
+            <div class="empty-state">
+                <h2>Aucune annonce publiée</h2>
+                <p>Les nouvelles informations apparaîtront ici.</p>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

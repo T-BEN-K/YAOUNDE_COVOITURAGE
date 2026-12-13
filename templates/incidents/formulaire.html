@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Signaler un incident{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="form-card card">
+        <span class="eyebrow">Assistance</span>
+        <h1>Signaler un incident</h1>
+        <p class="form-intro">Choisissez la réservation concernée et décrivez clairement la situation. Seuls les participants au trajet peuvent la signaler.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Envoyer le signalement</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Espace conducteur{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Votre espace</span>
+            <h1>Bonjour{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
+            <p>Gérez vos véhicules, publiez vos départs et suivez les réservations des passagers.</p>
+        </div>
+        <div class="actions">
+            <a class="action-button" href="{% url 'mes_vehicules' %}">Mes véhicules</a>
+            <a class="primary-button" href="{% url 'publier_trajet' %}">Publier un trajet</a>
+        </div>
+    </div>
+
+    <section class="dashboard-section" aria-labelledby="vehicules-heading">
+        <div class="section-heading">
+            <div><span class="eyebrow">Prêts au départ</span><h2 id="vehicules-heading">Mes véhicules</h2></div>
+            <a class="text-link" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="grid grid-3">
+            {% for vehicule in vehicules %}
+                <article class="card">
+                    <div class="trip-card-top"><h3>{{ vehicule.marque }} {{ vehicule.modele }}</h3><span class="badge">{{ vehicule.get_statut_display }}</span></div>
+                    <p class="card-copy">{{ vehicule.immatriculation }} · {{ vehicule.categorie.nom }}</p>
+                    <p class="muted">Capacité : {{ vehicule.capacite_max }} place{{ vehicule.capacite_max|pluralize:"s" }}</p>
+                </article>
+            {% empty %}
+                <div class="empty-state"><p>Ajoutez un véhicule pour pouvoir publier un trajet.</p><a class="primary-button" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule</a></div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="dashboard-section" aria-labelledby="trajets-heading">
+        <div class="section-heading"><div><span class="eyebrow">Vos départs</span><h2 id="trajets-heading">Mes trajets</h2></div></div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Ligne</th><th>Départ / tranche</th><th>File</th><th>Places restantes</th><th>Statut</th></tr></thead>
+                <tbody>
+                    {% for trajet in trajets %}
+                        <tr>
+                            <td>{{ trajet.ligne.nom }} · {{ trajet.variante.nom }}</td>
+                            <td>{{ trajet.depart_prevu|date:"d/m/Y H:i" }}{% if trajet.disponibilite.regle_horaire %}<br><small>{{ trajet.disponibilite.regle_horaire.heure_ouverture|time:"H:i" }}–{{ trajet.disponibilite.regle_horaire.heure_fermeture|time:"H:i" }}</small>{% endif %}</td>
+                            <td>{% if trajet.disponibilite.rang_file %}Rang {{ trajet.disponibilite.rang_file }}{% else %}—{% endif %}</td>
+                            <td>{{ trajet.places_restantes }}</td>
+                            <td><span class="badge">{{ trajet.get_statut_display }}</span></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5">Aucun trajet publié. Utilisez « Publier un trajet » pour proposer un départ.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="dashboard-section" aria-labelledby="reservations-heading">
+        <div class="section-heading">
+            <div><span class="eyebrow">À suivre</span><h2 id="reservations-heading">Réservations attribuées</h2></div>
+            <a class="action-button" href="{% url 'signaler_incident' %}">Signaler un incident</a>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Passager</th><th>Trajet</th><th>Statut</th><th>Paiement</th><th>Actions</th></tr></thead>
+                <tbody>
+                    {% for reservation in reservations %}
+                        <tr>
+                            <td>{{ reservation.passager.get_full_name|default:reservation.passager.username }}</td>
+                            <td>
+                                {{ reservation.itineraire_snapshot.ligne|default:reservation.trajet.ligne.nom }}
+                                · {{ reservation.itineraire_snapshot.variante|default:reservation.trajet.variante.nom }}
+                                <br><small>{% for etape in reservation.itineraire_snapshot.etapes %}{% if not forloop.first %} → {% endif %}{{ etape }}{% empty %}Étapes non archivées{% endfor %}</small>
+                            </td>
+                            <td><span class="badge">{{ reservation.get_statut_display }}</span></td>
+                            <td>
+                                {% if reservation.paiement.confirme_le %}
+                                    Enregistré · {{ reservation.paiement.montant|floatformat:"-2" }} FCFA
+                                {% else %}
+                                    En personne · passager {% if reservation.confirmation_paiement_passager %}confirmé{% else %}en attente{% endif %} · vous {% if reservation.confirmation_paiement_conducteur %}confirmé{% else %}en attente{% endif %}
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="actions">
+                                    {% if not reservation.confirmation_conducteur and reservation.statut != "TERMINEE" and reservation.statut != "ANNULEE" %}
+                                        <form method="post" action="{% url 'confirmer_prise_charge' reservation.id 'conducteur' %}">{% csrf_token %}<button type="submit">Confirmer la prise en charge</button></form>
+                                    {% endif %}
+                                    {% if not reservation.confirmation_paiement_conducteur %}
+                                        <form method="post" action="{% url 'confirmer_paiement' reservation.id %}">{% csrf_token %}<button class="button-secondary" type="submit">Confirmer le paiement en personne</button></form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5">Les réservations de vos trajets apparaîtront ici.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</section>
+{% endblock %}

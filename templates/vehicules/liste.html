@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Mes véhicules{% endblock %}
+{% block content %}
+<section class="container">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Espace conducteur</span>
+            <h1>Mes véhicules</h1>
+            <p>Les véhicules vérifiés peuvent être utilisés pour publier un trajet.</p>
+        </div>
+        <a class="primary-button" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule</a>
+    </div>
+    <div class="grid grid-3">
+        {% for vehicule in vehicules %}
+            <article class="card">
+                <div class="trip-card-top">
+                    <div><span class="eyebrow">Véhicule</span><h2>{{ vehicule.marque }} {{ vehicule.modele }}</h2></div>
+                    <span class="badge">{{ vehicule.get_statut_display }}</span>
+                </div>
+                <p class="card-copy">{{ vehicule.couleur }} · {{ vehicule.immatriculation }}</p>
+                <div class="trip-meta">
+                    <span class="tag">Capacité : {{ vehicule.capacite_max }}</span>
+                    <span class="tag">{{ vehicule.categorie.nom }}</span>
+                </div>
+                <a class="text-link" href="{% url 'modifier_vehicule' vehicule.id %}">Modifier les informations <span aria-hidden="true">→</span></a>
+            </article>
+        {% empty %}
+            <div class="empty-state">
+                <h2>Vous n'avez pas encore ajouté de véhicule</h2>
+                <p>Enregistrez-en un pour pouvoir proposer un trajet.</p>
+                <a class="primary-button" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule</a>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

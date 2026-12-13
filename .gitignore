@@ -1,0 +1,14 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3*
+*.dump
+export-sqlite.json
+media/
+staticfiles/
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
