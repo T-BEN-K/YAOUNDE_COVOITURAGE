@@ -52,13 +52,23 @@ class ReservationTest(TestCase):
         )
         ligne = Ligne.objects.create(nom="Test")
         variante = Variante.objects.create(ligne=ligne, nom="Test", distance_totale=10)
+        maintenant = timezone.now()
+        heure_locale = timezone.localtime(maintenant).time().replace(tzinfo=None)
+        if heure_locale >= time(18, 0):
+            date_depart = timezone.localdate(maintenant) + timedelta(days=1)
+            depart_prevu = timezone.make_aware(
+                datetime.combine(date_depart, time(8, 30)),
+                timezone.get_current_timezone(),
+            )
+        else:
+            depart_prevu = maintenant + timedelta(hours=2)
         self.trajet = Trajet.objects.create(
             conducteur=self.conducteur,
             vehicule=self.vehicle,
             ligne=ligne,
             variante=variante,
-            depart_prevu=timezone.now() + timedelta(hours=2),
-            echeance=timezone.now() + timedelta(hours=3),
+            depart_prevu=depart_prevu,
+            echeance=depart_prevu + timedelta(hours=1),
             places_disponibles=2,
         )
 

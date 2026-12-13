@@ -2,6 +2,7 @@ from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from io import StringIO
 import os
 from .models import Utilisateur, Conducteur, Passager
 from .forms import ProfilForm
@@ -60,6 +61,38 @@ class UtilisateurTest(TestCase):
         self.assertEqual(admin.password, original_password_hash)
         self.assertTrue(admin.check_password("Temporary-Admin-2026!"))
         self.assertEqual(admin.role, Utilisateur.Role.ADMINISTRATEUR)
+
+    def test_ensure_admin_verify_only_does_not_modify_or_disclose_password(self):
+        password = "Temporary-Admin-2026!"
+        admin = Utilisateur.objects.create_superuser(
+            username="admin-verify-only",
+            email="verify@example.com",
+            password=password,
+        )
+        admin.role = Utilisateur.Role.ADMINISTRATEUR
+        admin.save(update_fields=["role"])
+        original_password_hash = admin.password
+        environment = {
+            "DJANGO_ADMIN_USERNAME": admin.username,
+            "DJANGO_ADMIN_PASSWORD": password,
+            "DJANGO_ADMIN_EMAIL": "verify@example.com",
+        }
+        previous = {key: os.environ.get(key) for key in environment}
+        output = StringIO()
+        try:
+            os.environ.update(environment)
+            call_command("ensure_admin", verify_only=True, stdout=output)
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        admin.refresh_from_db()
+        self.assertEqual(admin.password, original_password_hash)
+        self.assertIn("status=ok", output.getvalue())
+        self.assertNotIn(password, output.getvalue())
 
     def test_real_authentication_redirects_administrator_to_custom_dashboard(self):
         admin = Utilisateur.objects.create_user(

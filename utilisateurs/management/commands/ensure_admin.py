@@ -7,6 +7,13 @@ from django.core.management.base import BaseCommand
 class Command(BaseCommand):
     help = "Crée ou met à jour le compte administrateur principal à partir des variables d'environnement."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--verify-only",
+            action="store_true",
+            help="Vérifie l'administrateur sans modifier la base.",
+        )
+
     def handle(self, *args, **options):
         username = os.environ.get("DJANGO_ADMIN_USERNAME", "").strip()
         password = os.environ.get("DJANGO_ADMIN_PASSWORD", "")
@@ -20,6 +27,37 @@ class Command(BaseCommand):
             raise SystemExit("DJANGO_ADMIN_PASSWORD doit contenir au moins 14 caractères.")
 
         User = get_user_model()
+        if options["verify_only"]:
+            user = User.objects.filter(username=username).first()
+            if user is None:
+                self.stdout.write("status=missing")
+                return
+            self.stdout.write(
+                "status=ok"
+                if (
+                    user.check_password(password)
+                    and user.is_active
+                    and user.is_staff
+                    and user.is_superuser
+                    and getattr(user, "role", "") == "ADMINISTRATEUR"
+                )
+                else "status=incorrect"
+            )
+            self.stdout.write(
+                "details="
+                + str(
+                    {
+                        "username_matches": user.username == username,
+                        "password_matches": user.check_password(password),
+                        "active": user.is_active,
+                        "staff": user.is_staff,
+                        "superuser": user.is_superuser,
+                        "role": getattr(user, "role", ""),
+                    }
+                )
+            )
+            return
+
         user, created = User.objects.get_or_create(
             username=username,
             defaults={
