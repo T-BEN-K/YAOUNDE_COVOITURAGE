@@ -16,17 +16,17 @@ class UtilisateurAdmin(UserAdmin):
         "is_staff",
     )
 
-    fieldsets = UserAdmin.fieldsets + (
+    fieldsets = list(UserAdmin.fieldsets or ()) + [
         ("Informations complémentaires", {
             "fields": ("role", "telephone", "adresse")
         }),
-    )
+    ]
 
-    add_fieldsets = UserAdmin.add_fieldsets + (
+    add_fieldsets = list(UserAdmin.add_fieldsets or ()) + [
         ("Informations complémentaires", {
             "fields": ("role", "telephone")
         }),
-    )
+    ]
 
 
 admin.site.register(Conducteur)
