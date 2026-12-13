@@ -1,6 +1,8 @@
 from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
+import os
 from .models import Utilisateur, Conducteur, Passager
 from .forms import ProfilForm
 
@@ -8,6 +10,29 @@ from .forms import ProfilForm
 class UtilisateurTest(TestCase):
     def setUp(self):
         cache.clear()
+
+    def test_ensure_admin_creates_role_and_credentials_from_environment(self):
+        environment = {
+            "DJANGO_ADMIN_USERNAME": "admin-integration",
+            "DJANGO_ADMIN_PASSWORD": "Temporary-Admin-2026!",
+            "DJANGO_ADMIN_EMAIL": "admin-integration@example.com",
+        }
+        previous = {key: os.environ.get(key) for key in environment}
+        try:
+            os.environ.update(environment)
+            call_command("ensure_admin")
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        admin = Utilisateur.objects.get(username="admin-integration")
+        self.assertEqual(admin.role, Utilisateur.Role.ADMINISTRATEUR)
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("Temporary-Admin-2026!"))
 
     @override_settings(MEDIA_UPLOADS_ENABLED=False)
     def test_profile_photo_field_is_disabled_without_persistent_media_storage(self):

@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
 from gestion.models import Annonce, ParametreSysteme
+from utilisateurs.forms import ConnexionForm
 from reservations.models import DemandeTrajet, Incident, Paiement, Reservation
 from reservations.services import (
     annoter_notes_moyennes,
@@ -28,9 +29,8 @@ from vehicules.services import changer_statut_vehicule
 
 def accueil(request):
     if request.user.is_authenticated:
-        role = getattr(request.user, "role", "")
-        if role == Utilisateur.Role.ADMINISTRATEUR or request.user.is_staff:
-            return redirect("admin_dashboard")
+        return redirect("tableau_bord")
+    form = ConnexionForm(request)
     now = timezone.now()
     annonces_visibles = Annonce.objects.filter(active=True, publie_le__lte=now).filter(
         Q(expire_le__isnull=True) | Q(expire_le__gte=now)
@@ -38,6 +38,7 @@ def accueil(request):
     return render(request, "gestion/accueil.html", {
         "lignes": Ligne.objects.filter(active=True),
         "annonces": annonces_visibles,
+        "connexion_form": form,
         "trajets": annoter_places_restantes(
             Trajet.objects.filter(
                 statut=Trajet.Statut.OUVERT,

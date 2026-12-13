@@ -14,6 +14,8 @@ python manage.py runserver
 
 Le site est servi sur `http://127.0.0.1:8000/`. Pour créer un compte d'administration Django, exécuter `python manage.py createsuperuser`. L'administration métier est accessible dans le site, sous `/gestion-admin/`.
 
+Pour un redéploiement sécurisé avec compte administrateur temporaire, définir dans Render les variables `DJANGO_ADMIN_USERNAME`, `DJANGO_ADMIN_PASSWORD` et `DJANGO_ADMIN_EMAIL`, puis utiliser `ensure_admin` au build. Ces variables ne sont jamais écrites dans le dépôt. Le mot de passe doit contenir au moins 14 caractères et doit être changé depuis `/admin/password_change/` après la première connexion.
+
 Copier `.env.example` vers `.env` pour conserver les valeurs locales à renseigner. Django charge automatiquement ce fichier ignoré par Git. Ne jamais enregistrer le vrai mot de passe ou la clé secrète dans `.env.example`, dans le dépôt ou dans `render.yaml`. Pour PostgreSQL local, définir `DATABASE_URL`; sans cette variable, le projet continue d'utiliser SQLite.
 
 ## Vérifications
@@ -38,6 +40,7 @@ La configuration Render est préparée dans `render.yaml` et `build.sh`. Suivre 
 - Valeurs indicatives préremplies : 120 minutes pour Leboudi, 90 minutes pour les autres lignes, 15 minutes d'embarquement et, par passager, 1 000 FCFA (ECO), 1 500 FCFA (ECO+) ou 2 000 FCFA (PRESTIGE). Elles sont modifiables dans l'administration et doivent être confirmées localement avant exploitation.
 - Un passager peut réserver un trajet publié ou demander une place pour une ligne et une date, avec une tranche horaire facultative. Sans préférence, l'attribution suit les départs du plus tôt au plus tard; les passagers restent servis FIFO et l'annulation libère la place pour la demande suivante.
 - L'administration suit les disponibilités et demandes en attente dans « Files de véhicules »; la page se rafraîchit toutes les 15 secondes.
+- La capacité maximale d'un véhicule est strictement limitée à cinq passagers.
 - Les nouvelles lignes reçoivent automatiquement leurs horaires et tarifs de base; les tarifs personnalisés existants ne sont pas remplacés.
 - La limitation des tentatives de connexion utilise le cache Django. Le cache mémoire local convient au développement sur un seul processus; une installation multi-processus doit configurer un backend de cache partagé.
 

@@ -20,3 +20,9 @@ services:
         sync: false
       - key: DATABASE_URL
         sync: false
+      - key: DJANGO_ADMIN_USERNAME
+        sync: false
+      - key: DJANGO_ADMIN_PASSWORD
+        sync: false
+      - key: DJANGO_ADMIN_EMAIL
+        sync: false

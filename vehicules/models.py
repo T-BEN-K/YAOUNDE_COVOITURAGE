@@ -44,7 +44,7 @@ class Vehicule(models.Model):
     modele = models.CharField(max_length=100)
     couleur = models.CharField(max_length=50)
     immatriculation = models.CharField(max_length=30, unique=True)
-    capacite_max = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(30)])
+    capacite_max = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
     categorie = models.ForeignKey(Categorie, on_delete=models.PROTECT, related_name="vehicules")
     espace_interieur = models.PositiveIntegerField(default=50, validators=[MinValueValidator(0), MaxValueValidator(100)])
     etat_general = models.PositiveIntegerField(default=50, validators=[MinValueValidator(0), MaxValueValidator(100)])

@@ -9,6 +9,8 @@ class PublicPagesTest(TestCase):
         response = self.client.get(reverse("accueil"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Yaound")
+        self.assertContains(response, "Connexion")
+        self.assertContains(response, "Accès administrateur")
 
     def test_trip_search_renders_seeded_routes(self):
         response = self.client.get(reverse("rechercher_trajets"))

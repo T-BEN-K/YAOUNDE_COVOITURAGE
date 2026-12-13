@@ -46,3 +46,23 @@ class VehiculeCategoryTest(TestCase):
         vehicule = form.save(conducteur=conducteur)
         self.assertEqual(vehicule.categorie.nom, "PRESTIGE")
         self.assertNotIn("categorie", form.fields)
+
+    def test_vehicle_capacity_cannot_exceed_five_passengers(self):
+        conducteur = Utilisateur.objects.create_user(
+            username="driver-capacity",
+            password="Test-123456!",
+            role=Utilisateur.Role.CONDUCTEUR,
+        )
+        form = VehiculeForm(data={
+            "marque": "Toyota",
+            "modele": "Corolla",
+            "couleur": "Gris",
+            "immatriculation": "CAPACITY-06",
+            "capacite_max": 6,
+            "espace_interieur": 50,
+            "etat_general": 50,
+            "proprete": 50,
+            "confort": 50,
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("capacite_max", form.errors)
