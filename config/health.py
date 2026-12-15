@@ -23,7 +23,6 @@ def health_check(request):
         admin_status = {
             "configured": True,
             "account_exists": admin is not None,
-            "password_matches": bool(admin and admin.check_password(password)),
             "active": bool(admin and admin.is_active),
             "staff": bool(admin and admin.is_staff),
             "superuser": bool(admin and admin.is_superuser),
