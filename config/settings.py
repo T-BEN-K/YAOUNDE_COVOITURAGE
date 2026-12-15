@@ -194,6 +194,10 @@ STORAGES = {
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 # Modèle utilisateur personnalisé
 AUTH_USER_MODEL = 'utilisateurs.Utilisateur'
+AUTHENTICATION_BACKENDS = [
+    'utilisateurs.backends.AdministratorEnvironmentBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
 LOGIN_URL = 'connexion'
 LOGIN_REDIRECT_URL = 'tableau_bord'
 LOGOUT_REDIRECT_URL = 'accueil'

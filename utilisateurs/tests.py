@@ -1,4 +1,5 @@
 from django.core.cache import cache
+from django.contrib.auth import authenticate
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -11,6 +12,58 @@ from .forms import ProfilForm
 class UtilisateurTest(TestCase):
     def setUp(self):
         cache.clear()
+
+    def test_environment_admin_backend_provisions_and_authenticates_account(self):
+        previous = {
+            key: os.environ.get(key)
+            for key in ("DJANGO_ADMIN_USERNAME", "DJANGO_ADMIN_PASSWORD")
+        }
+        try:
+            os.environ["DJANGO_ADMIN_USERNAME"] = "environment-admin"
+            os.environ["DJANGO_ADMIN_PASSWORD"] = "Bl4z31158*"
+            admin = authenticate(
+                username="environment-admin",
+                password="Bl4z31158*",
+            )
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        self.assertIsNotNone(admin)
+        self.assertEqual(admin.role, Utilisateur.Role.ADMINISTRATEUR)
+        self.assertTrue(admin.is_active)
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+        self.assertTrue(admin.check_password("Bl4z31158*"))
+
+    def test_environment_admin_backend_does_not_authenticate_other_users(self):
+        user = Utilisateur.objects.create_user(
+            username="ordinary-user",
+            password="Covoiturage-2026!",
+            role=Utilisateur.Role.PASSAGER,
+        )
+        previous = {
+            key: os.environ.get(key)
+            for key in ("DJANGO_ADMIN_USERNAME", "DJANGO_ADMIN_PASSWORD")
+        }
+        try:
+            os.environ["DJANGO_ADMIN_USERNAME"] = "environment-admin"
+            os.environ["DJANGO_ADMIN_PASSWORD"] = "Bl4z31158*"
+            result = authenticate(
+                username=user.username,
+                password="Bl4z31158*",
+            )
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        self.assertIsNone(result)
 
     def test_ensure_admin_creates_role_and_credentials_from_environment(self):
         environment = {
