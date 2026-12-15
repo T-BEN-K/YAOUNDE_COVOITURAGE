@@ -48,15 +48,18 @@ def regroup_route_options(apps, schema_editor):
         source_ids = [line.pk for line in source_lines]
 
         for tariff in Tarif.objects.using(database).filter(ligne_id__in=source_ids):
-            conflict = Tarif.objects.using(database).filter(
+            conflict_tariff = Tarif.objects.using(database).filter(
                 ligne_id=canonical.pk,
                 categorie_id=tariff.categorie_id,
-            ).exists()
-            if conflict:
-                raise RuntimeError(
-                    f"Impossible de regrouper les tarifs de {group_name}: "
-                    "plusieurs tarifs existent pour une même catégorie."
-                )
+            ).first()
+            if conflict_tariff is not None:
+                if conflict_tariff.prix != tariff.prix:
+                    raise RuntimeError(
+                        f"Impossible de regrouper les tarifs de {group_name}: "
+                        f"plusieurs tarifs différents existent pour une même catégorie "
+                        f"(canonique={conflict_tariff.prix}, source={tariff.prix})."
+                    )
+                Tarif.objects.using(database).filter(pk=conflict_tariff.pk).delete()
             Tarif.objects.using(database).filter(pk=tariff.pk).update(ligne_id=canonical.pk)
 
         for rule in RegleHoraire.objects.using(database).filter(ligne_id__in=source_ids):

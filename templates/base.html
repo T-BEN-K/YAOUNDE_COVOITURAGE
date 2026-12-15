@@ -15,7 +15,16 @@
         <a class="brand" href="{% url 'accueil' %}">YAOUNDÉ<span>Covoiturage</span></a>
         <div class="nav-links">
             {% if user.is_authenticated %}
-                <a href="{% url 'tableau_bord' %}">Mon espace</a>
+                {% if user.role == "ADMINISTRATEUR" or user.is_staff %}
+                    <a href="{% url 'admin_dashboard' %}">Administration</a>
+                    <a href="{% url 'admin_files' %}">Opérations</a>
+                {% elif user.role == "CONDUCTEUR" %}
+                    <a href="{% url 'conducteur_dashboard' %}">Mes trajets</a>
+                    <a href="{% url 'mes_vehicules' %}">Mes véhicules</a>
+                {% else %}
+                    <a href="{% url 'passager_dashboard' %}">Mes trajets</a>
+                    <a href="{% url 'rechercher_trajets' %}">Rechercher</a>
+                {% endif %}
                 <a href="{% url 'profil' %}">Profil</a>
                 <form method="post" action="{% url 'deconnexion' %}">
                     {% csrf_token %}

@@ -6,7 +6,8 @@ from django.conf import settings
 class Categorie(models.Model):
     class Nom(models.TextChoices):
         ECO = "ECO", "ECO"
-        ECO_PLUS = "ECO+", "ECO+"
+        CONFORT = "CONFORT", "Confort"
+        CONFORT_PLUS = "CONFORT PLUS", "Confort plus"
         PRESTIGE = "PRESTIGE", "Prestige"
 
     nom = models.CharField(max_length=20, choices=Nom.choices, unique=True)
@@ -56,7 +57,24 @@ class Vehicule(models.Model):
     modifie_le = models.DateTimeField(auto_now=True)
 
     def score_evaluation(self):
-        return round((self.espace_interieur + self.etat_general + self.proprete + self.confort) / 4)
+        def niveau(valeur):
+            if valeur >= 75:
+                return 4
+            if valeur >= 50:
+                return 3
+            if valeur >= 25:
+                return 2
+            return 1
+
+        return sum(
+            niveau(valeur)
+            for valeur in (
+                self.espace_interieur,
+                self.etat_general,
+                self.proprete,
+                self.confort,
+            )
+        )
 
     def __str__(self):
         return f"{self.marque} {self.modele} ({self.immatriculation})"

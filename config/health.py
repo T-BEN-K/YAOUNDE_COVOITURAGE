@@ -2,6 +2,7 @@ from django.db import DatabaseError, connection
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from django.contrib.auth import get_user_model
+from django.conf import settings
 import os
 
 
@@ -11,10 +12,16 @@ def health_check(request):
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
             cursor.fetchone()
+        username = os.environ.get("DJANGO_ADMIN_USERNAME", "").strip()
+        password = os.environ.get("DJANGO_ADMIN_PASSWORD", "")
+        if not getattr(settings, "IS_PRODUCTION", False):
+            return JsonResponse({"status": "ok"})
+        if not username or not password:
+            return JsonResponse({"status": "ok"})
         User = get_user_model()
-        admin = User.objects.filter(username=os.environ.get("DJANGO_ADMIN_USERNAME", "").strip()).first()
+        admin = User.objects.filter(username=username).first()
         admin_status = {
-            "configured": bool(os.environ.get("DJANGO_ADMIN_USERNAME") and os.environ.get("DJANGO_ADMIN_PASSWORD")),
+            "configured": True,
             "account_exists": admin is not None,
             "active": bool(admin and admin.is_active),
             "staff": bool(admin and admin.is_staff),

@@ -17,8 +17,8 @@ Ce document décrit la structure réellement créée par les migrations Django. 
 | `utilisateurs_utilisateur` | Comptes, rôles passager/conducteur/administrateur |
 | `utilisateurs_conducteur` | Profil conducteur 1-1 |
 | `utilisateurs_passager` | Profil passager 1-1 |
-| `vehicules_categorie` | Catégories ECO, ECO+, Prestige |
-| `vehicules_criterecategorie` | Critères et poids de calcul |
+| `vehicules_categorie` | Catégories ECO, CONFORT, CONFORT PLUS, PRESTIGE |
+| `vehicules_criterecategorie` | Données historiques de critères; le classement est désormais fixe |
 | `vehicules_vehicule` | Véhicules, capacité maximale cinq passagers |
 | `vehicules_evaluationvehicule` | Évaluation détaillée du véhicule |
 | `trajets_ligne` | Lignes directionnelles |

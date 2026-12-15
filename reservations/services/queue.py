@@ -193,11 +193,8 @@ def attribuer_demandes_pour_trajet(trajet):
             demande.save(update_fields=["statut"])
             continue
 
-        tarif = trajet.ligne.tarifs.filter(
-            categorie=trajet.vehicule.categorie,
-            actif=True,
-        ).first()
-        if tarif is None:
+        prix = trajet.obtenir_prix()
+        if prix is None:
             continue
         dernier_ordre = (
             Reservation.objects.filter(trajet=trajet)
@@ -209,7 +206,7 @@ def attribuer_demandes_pour_trajet(trajet):
             passager=demande.passager,
             ordre_arrivee=dernier_ordre + 1,
             categorie_acceptee=trajet.vehicule.categorie.nom,
-            prix=tarif.prix,
+            prix=prix,
             itineraire_snapshot=creer_instantane_itineraire(trajet),
         )
 

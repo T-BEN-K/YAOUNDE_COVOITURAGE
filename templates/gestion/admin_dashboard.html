@@ -9,28 +9,27 @@
             <p>Consultez l'activité et accédez rapidement aux principaux réglages.</p>
         </div>
     </div>
-    <div class="actions">
-        <a class="action-button" href="{% url 'admin:index' %}">Django Admin</a>
+    <nav class="actions" aria-label="Actions principales">
+        <a class="primary-button" href="{% url 'admin_files' %}">Suivre les opérations</a>
         <a class="action-button" href="{% url 'admin_utilisateurs' %}">Utilisateurs</a>
         <a class="action-button" href="{% url 'admin_vehicules' %}">Véhicules</a>
         <a class="action-button" href="{% url 'admin_parametres' 'lignes' %}">Lignes et horaires</a>
-        <a class="action-button" href="{% url 'admin_parametres' 'variantes' %}">Itinéraires détaillés</a>
         <a class="action-button" href="{% url 'admin_parametres' 'tarifs' %}">Tarifs</a>
-        <a class="action-button" href="{% url 'admin_parametres' 'categories' %}">Catégories</a>
-        <a class="action-button" href="{% url 'admin_parametres' 'annonces' %}">Annonces</a>
-        <a class="action-button" href="{% url 'admin_parametres' 'parametres' %}">Paramètres généraux</a>
         <a class="action-button" href="{% url 'admin_incidents' %}">Incidents</a>
-        <a class="action-button" href="{% url 'admin_files' %}">Files de véhicules</a>
-    </div>
+    </nav>
     <div class="grid grid-4 dashboard-section">
-        <article class="card stat"><strong>{{ utilisateurs }}</strong>Comptes</article>
-        <article class="card stat"><strong>{{ conducteurs }}</strong>Conducteurs</article>
         <article class="card stat"><strong>{{ passagers }}</strong>Passagers</article>
-        <article class="card stat"><strong>{{ vehicules }}</strong>Véhicules</article>
-        <article class="card stat"><strong>{{ trajets }}</strong>Trajets</article>
-        <article class="card stat"><strong>{{ termines }}</strong>Trajets terminés</article>
-        <article class="card stat"><strong>{{ reservations }}</strong>Réservations</article>
-        <article class="card stat"><strong>{{ incidents }}</strong>Incidents à examiner</article>
+        <article class="card stat"><strong>{{ conducteurs }}</strong>Conducteurs</article>
+        <article class="card stat"><strong>{{ vehicules_actifs }}</strong>Véhicules actifs</article>
+        <article class="card stat"><strong>{{ trajets_ouverts }}</strong>Trajets ouverts</article>
+        <article class="card stat"><strong>{{ trajets_en_cours }}</strong>Trajets en cours</article>
+        <article class="card stat"><strong>{{ reservations_attente }}</strong>Réservations en attente</article>
+        <article class="card stat"><strong>{{ reservations_confirmees }}</strong>Réservations confirmées</article>
+        <article class="card stat"><strong>{{ reservations_en_cours }}</strong>Réservations en cours</article>
+        <article class="card stat"><strong>{{ reservations_terminees }}</strong>Trajets terminés</article>
+        <article class="card stat"><strong>{{ reservations_annulees }}</strong>Réservations annulées</article>
+        <article class="card stat"><strong>{{ paiements_en_attente }}</strong>Paiements en attente</article>
+        <article class="card stat"><strong>{{ incidents }}</strong>Incidents non résolus</article>
     </div>
     <section class="dashboard-section" aria-labelledby="activity-heading">
         <div class="section-heading"><div><span class="eyebrow">Suivi</span><h2 id="activity-heading">Activité récente</h2></div></div>

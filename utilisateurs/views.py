@@ -22,7 +22,11 @@ def inscription(request):
         if form.is_valid():
             user = form.save()
             synchroniser_profil_role(user)
-            login(request, user)
+            login(
+                request,
+                user,
+                backend="django.contrib.auth.backends.ModelBackend",
+            )
             return redirect("tableau_bord")
     else:
         form = InscriptionForm()

@@ -116,8 +116,8 @@ def attribuer_reservation(passager, trajet_id):
 
     _verifier_reservabilite(passager, trajet)
 
-    tarif = trajet.ligne.tarifs.filter(categorie=trajet.vehicule.categorie, actif=True).first()
-    if not tarif:
+    prix = trajet.obtenir_prix()
+    if prix is None:
         raise ReservationRefusee("Le tarif de cette ligne et de cette catégorie n'est pas encore configuré.")
 
     dernier_ordre = (
@@ -132,7 +132,7 @@ def attribuer_reservation(passager, trajet_id):
         passager=passager,
         ordre_arrivee=dernier_ordre + 1,
         categorie_acceptee=trajet.vehicule.categorie.nom,
-        prix=tarif.prix,
+        prix=prix,
         itineraire_snapshot=creer_instantane_itineraire(trajet),
     )
     if places_restantes(trajet) == 0:

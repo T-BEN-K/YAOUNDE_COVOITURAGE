@@ -119,15 +119,30 @@ def passager_dashboard(request):
 def admin_dashboard(request):
     if request.user.role != Utilisateur.Role.ADMINISTRATEUR and not request.user.is_staff:
         return redirect("tableau_bord")
+    paiements = Paiement.objects.all()
+    reservations = Reservation.objects.all()
+    vehicules = Vehicule.objects.all()
+    trajets = Trajet.objects.all()
     return render(request, "gestion/admin_dashboard.html", {
         "utilisateurs": Utilisateur.objects.count(),
         "conducteurs": Utilisateur.objects.filter(role=Utilisateur.Role.CONDUCTEUR).count(),
         "passagers": Utilisateur.objects.filter(role=Utilisateur.Role.PASSAGER).count(),
-        "vehicules": Vehicule.objects.count(),
-        "trajets": Trajet.objects.count(),
-        "reservations": Reservation.objects.count(),
-        "termines": Trajet.objects.filter(statut=Trajet.Statut.TERMINE).count(),
-        "incidents": Incident.objects.count(),
+        "vehicules": vehicules.count(),
+        "vehicules_actifs": vehicules.filter(statut=Vehicule.Etat.VERIFIER).count(),
+        "trajets": trajets.count(),
+        "trajets_ouverts": trajets.filter(statut=Trajet.Statut.OUVERT).count(),
+        "trajets_en_cours": trajets.filter(statut=Trajet.Statut.EN_COURS).count(),
+        "reservations": reservations.count(),
+        "reservations_attente": reservations.filter(statut=Reservation.Statut.ATTRIBUEE).count(),
+        "reservations_confirmees": reservations.filter(statut=Reservation.Statut.CONFIRMEE).count(),
+        "reservations_en_cours": reservations.filter(statut=Reservation.Statut.EN_COURS).count(),
+        "reservations_terminees": reservations.filter(statut=Reservation.Statut.TERMINEE).count(),
+        "reservations_annulees": reservations.filter(statut=Reservation.Statut.ANNULEE).count(),
+        "termines": trajets.filter(statut=Trajet.Statut.TERMINE).count(),
+        "paiements_en_attente": paiements.filter(confirme_le__isnull=True).count(),
+        "paiements_confirmes": paiements.filter(confirme_le__isnull=False).count(),
+        "incidents": Incident.objects.exclude(etat__in=[Incident.Etat.RESOLU, Incident.Etat.REJETE]).count(),
+        "vehicules_verification": vehicules.filter(statut=Vehicule.Etat.EN_ATTENTE).count(),
         "activite": Reservation.objects.select_related(
             "passager",
             "trajet__ligne",
@@ -231,12 +246,33 @@ def admin_utilisateurs(request):
     if request.method != "POST":
         selected = Utilisateur.objects.filter(pk=request.GET.get("utilisateur_id")).first()
         form = UserForm(instance=selected) if selected else None
+    lignes = Utilisateur.objects.all()
+    recherche = request.GET.get("q", "").strip()
+    role_filtre = request.GET.get("role", "").strip()
+    statut_filtre = request.GET.get("statut", "").strip()
+    if recherche:
+        lignes = lignes.filter(
+            Q(username__icontains=recherche)
+            | Q(first_name__icontains=recherche)
+            | Q(last_name__icontains=recherche)
+            | Q(email__icontains=recherche)
+        )
+    if role_filtre in Utilisateur.Role.values:
+        lignes = lignes.filter(role=role_filtre)
+    if statut_filtre == "actif":
+        lignes = lignes.filter(is_active=True)
+    elif statut_filtre == "suspendu":
+        lignes = lignes.filter(is_active=False)
     return render(request, "gestion/admin_liste.html", {
         "titre": "Gestion des utilisateurs",
-        "lignes": Utilisateur.objects.order_by("-date_joined"),
+        "lignes": lignes.order_by("-date_joined"),
         "type_liste": "utilisateurs",
         "edit_form": form,
         "editing_user": selected,
+        "recherche": recherche,
+        "role_filtre": role_filtre,
+        "statut_filtre": statut_filtre,
+        "roles": Utilisateur.Role.choices,
     })
 
 
@@ -259,10 +295,25 @@ def admin_vehicules(request):
             messages.error(request, "Action de vérification invalide.")
         except ValidationError as error:
             messages.error(request, str(error))
+    lignes = Vehicule.objects.select_related("conducteur", "categorie").all()
+    recherche = request.GET.get("q", "").strip()
+    statut = request.GET.get("statut", "").strip()
+    if recherche:
+        lignes = lignes.filter(
+            Q(marque__icontains=recherche)
+            | Q(modele__icontains=recherche)
+            | Q(immatriculation__icontains=recherche)
+            | Q(conducteur__username__icontains=recherche)
+        )
+    if statut in Vehicule.Etat.values:
+        lignes = lignes.filter(statut=statut)
     return render(request, "gestion/admin_liste.html", {
         "titre": "Gestion des véhicules",
-        "lignes": Vehicule.objects.select_related("conducteur", "categorie").order_by("-cree_le"),
+        "lignes": lignes.order_by("-cree_le"),
         "type_liste": "vehicules",
+        "recherche": recherche,
+        "statut_filtre": statut,
+        "statuts_vehicule": Vehicule.Etat.choices,
     })
 
 
@@ -320,7 +371,7 @@ def admin_parametres(request, section):
         "variantes": (Variante, []),
         "horaires": (RegleHoraire, ["ligne", "jour_semaine", "heure_ouverture", "heure_fermeture", "heure_premier_depart", "intervalle_minutes", "duree_estimee_minutes", "ouverture_reservations_avant_minutes", "active"]),
         "tarifs": (Tarif, ["ligne", "categorie", "prix", "actif"]),
-        "categories": (Categorie, ["nom", "seuil_minimum", "description", "active"]),
+        "categories": (Categorie, ["description", "active"]),
         "criteres": (CritereCategorie, ["categorie", "nom", "poids", "seuil", "actif"]),
         "annonces": (Annonce, ["titre", "contenu", "publie_le", "expire_le", "active"]),
         "parametres": (ParametreSysteme, ["cle", "valeur", "description"]),

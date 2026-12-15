@@ -468,7 +468,7 @@ class AvailabilitySchedulingTest(TestCase):
         self.assertEqual(ligne.duree_estimee_minutes, 75)
         self.assertEqual(ligne.duree_embarquement_minutes, 12)
         self.assertEqual(RegleHoraire.objects.filter(ligne=ligne).count(), 35)
-        self.assertEqual(Tarif.objects.filter(ligne=ligne, actif=True).count(), 3)
+        self.assertEqual(Tarif.objects.filter(ligne=ligne, actif=True).count(), 4)
 
     def test_formulaire_tarif_affiche_le_prix_indicatif(self):
         administrateur = Utilisateur.objects.create_user(
@@ -489,7 +489,12 @@ class AvailabilitySchedulingTest(TestCase):
         self.assertEqual((soa.duree_estimee_minutes, soa.duree_embarquement_minutes), (90, 15))
         self.assertEqual(
             dict(Tarif.objects.filter(ligne=soa).values_list("categorie__nom", "prix")),
-            {"ECO": Decimal("1000.00"), "ECO+": Decimal("1500.00"), "PRESTIGE": Decimal("2000.00")},
+            {
+                "ECO": Decimal("1000.00"),
+                "CONFORT": Decimal("1500.00"),
+                "CONFORT PLUS": Decimal("2000.00"),
+                "PRESTIGE": Decimal("2500.00"),
+            },
         )
 
     def test_initialisation_tarifs_cree_les_manquants_sans_ecraser_les_prix_personnalises(self):
@@ -500,12 +505,12 @@ class AvailabilitySchedulingTest(TestCase):
 
         nombre_cree = initialiser_tarifs_ligne(ligne)
 
-        self.assertEqual(nombre_cree, 2)
+        self.assertEqual(nombre_cree, 3)
         self.assertEqual(
             Tarif.objects.get(ligne=ligne, categorie=categorie).prix,
             Decimal("2350.00"),
         )
-        self.assertEqual(Tarif.objects.filter(ligne=ligne).count(), 3)
+        self.assertEqual(Tarif.objects.filter(ligne=ligne).count(), 4)
 
 
 class RouteRegroupingMigrationTest(TestCase):

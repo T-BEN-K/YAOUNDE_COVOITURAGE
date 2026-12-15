@@ -6,8 +6,9 @@ from vehicules.models import Categorie
 
 TARIFS_INDICATIFS = {
     Categorie.Nom.ECO: Decimal("1000.00"),
-    Categorie.Nom.ECO_PLUS: Decimal("1500.00"),
-    Categorie.Nom.PRESTIGE: Decimal("2000.00"),
+    Categorie.Nom.CONFORT: Decimal("1500.00"),
+    Categorie.Nom.CONFORT_PLUS: Decimal("2000.00"),
+    Categorie.Nom.PRESTIGE: Decimal("2500.00"),
 }
 TARIF_PAR_DEFAUT = Decimal("1000.00")
 

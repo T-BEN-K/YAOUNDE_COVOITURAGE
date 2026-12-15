@@ -5,7 +5,7 @@
     <div class="form-card card">
         <span class="eyebrow">Espace conducteur</span>
         <h1>{% if vehicule %}Modifier le véhicule{% else %}Ajouter un véhicule{% endif %}</h1>
-        <p class="form-intro">La catégorie est calculée automatiquement à partir des critères configurés. Le véhicule devra être vérifié avant de publier un trajet.</p>
+        <p class="form-intro">La catégorie ECO, Confort, Confort plus ou Prestige est calculée automatiquement selon quatre critères fixes. Le véhicule devra être vérifié avant de publier un trajet.</p>
         <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {{ form.as_p }}

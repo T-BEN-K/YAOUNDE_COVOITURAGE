@@ -109,7 +109,7 @@ voiture.save(update_fields=["capacite_max"])
 5. Conducteur et passager confirment séparément la prise en charge. Le paiement en personne n'est enregistré qu'après les confirmations des deux parties.
 6. Le passager termine sa réservation; la commande périodique clôture les trajets échus et expire les demandes dépassées.
 
-Les migrations initialisent les paramètres et les tranches horaires hebdomadaires, les durées par défaut (120 minutes pour Leboudi, 90 minutes pour les autres lignes, plus 15 minutes d'embarquement) ainsi que les tarifs indicatifs (1 000 / 1 500 / 2 000 FCFA selon la catégorie). Ces estimations sont modifiables et doivent être validées localement. Les distances restent non renseignées si elles ne sont pas connues.
+Les migrations initialisent les paramètres et les tranches horaires hebdomadaires, les durées par défaut (120 minutes pour Leboudi, 90 minutes pour les autres lignes, plus 15 minutes d'embarquement) ainsi que les tarifs indicatifs : ECO 1 000, CONFORT 1 500, CONFORT PLUS 2 000 et PRESTIGE 2 500 FCFA. Les tarifs sont ajustables, mais les seuils 4–6, 7–10, 11–13 et 14–16 sont fixes. Les distances restent non renseignées si elles ne sont pas connues.
 
 Le déploiement est préparé pour PostgreSQL, Render, Gunicorn et WhiteNoise; ni la base distante ni le transfert des données n'ont été exécutés. En production, `DJANGO_ENV=production` exige une clé secrète, PostgreSQL et des hôtes autorisés, puis active HTTPS, HSTS et les cookies sécurisés. Les photos de profil et de véhicule sont désactivées tant qu'un stockage média persistant externe n'est pas configuré.
 

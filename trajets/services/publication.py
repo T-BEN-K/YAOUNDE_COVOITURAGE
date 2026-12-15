@@ -12,6 +12,7 @@ from trajets.services.availability import (
 )
 from utilisateurs.models import Utilisateur
 from vehicules.models import Vehicule
+from trajets.services.pricing import initialiser_tarifs_ligne
 
 
 @transaction.atomic
@@ -56,6 +57,12 @@ def publier_trajet(
         )
 
     echeance = depart_prevu + timedelta(minutes=duree + duree_embarquement)
+    tarif = ligne.tarifs.filter(categorie=voiture.categorie, actif=True).first()
+    if tarif is None:
+        initialiser_tarifs_ligne(ligne)
+        tarif = ligne.tarifs.filter(categorie=voiture.categorie, actif=True).first()
+    if tarif is None:
+        raise ValidationError("Le tarif de cette ligne et de cette catégorie n'est pas encore configuré.")
     course_incompatible = Trajet.objects.select_for_update().filter(
         statut__in=[Trajet.Statut.OUVERT, Trajet.Statut.COMPLET, Trajet.Statut.EN_COURS],
         depart_prevu__lt=echeance,
@@ -77,6 +84,7 @@ def publier_trajet(
         duree_estimee_minutes=duree,
         duree_embarquement_minutes=duree_embarquement,
         places_disponibles=voiture.capacite_max,
+        prix=tarif.prix,
     )
     date_service = timezone.localtime(depart_prevu).date()
     dernier_rang = (

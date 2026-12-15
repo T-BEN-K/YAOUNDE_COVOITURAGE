@@ -223,6 +223,12 @@ class Trajet(models.Model):
     duree_estimee_minutes = models.PositiveIntegerField(null=True, blank=True)
     duree_embarquement_minutes = models.PositiveIntegerField(null=True, blank=True)
     places_disponibles = models.PositiveIntegerField()
+    prix = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.OUVERT)
     cree_le = models.DateTimeField(auto_now_add=True)
 
@@ -234,8 +240,9 @@ class Trajet(models.Model):
         from reservations.services import places_restantes
         return places_restantes(self)
 
-    @property
-    def prix(self):
+    def obtenir_prix(self):
+        if self.prix is not None:
+            return self.prix
         tarif = self.ligne.tarifs.filter(categorie=self.vehicule.categorie, actif=True).first()
         return tarif.prix if tarif else None
 

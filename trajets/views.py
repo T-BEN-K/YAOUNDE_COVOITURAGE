@@ -15,6 +15,8 @@ from .services import publier_trajet
 def rechercher(request):
     lignes = Ligne.objects.filter(active=True)
     ligne_id = request.GET.get("ligne")
+    variante_id = request.GET.get("variante")
+    variante_selectionnee = None
     if ligne_id and not ligne_id.isdecimal():
         return render(
             request,
@@ -53,12 +55,29 @@ def rechercher(request):
             .prefetch_related(ordered_steps)
             .order_by("nom", "pk")
         )
+        variante_selectionnee = variantes.filter(pk=variante_id).first() if variante_id else None
+        if variante_id and variante_selectionnee is None:
+            return render(
+                request,
+                "trajets/recherche.html",
+                {
+                    "lignes": lignes,
+                    "trajets": [],
+                    "variantes": variantes,
+                    "ligne_selectionnee": ligne_selectionnee,
+                    "variante_selectionnee": None,
+                    "filtre_invalide": True,
+                },
+            )
         trajets = Trajet.objects.filter(
             statut=Trajet.Statut.OUVERT,
             depart_prevu__gt=timezone.now(),
             ligne=ligne_selectionnee,
             variante__active=True,
-        ).select_related(
+        )
+        if variante_selectionnee:
+            trajets = trajets.filter(variante=variante_selectionnee)
+        trajets = trajets.select_related(
             "conducteur",
             "vehicule__categorie",
             "ligne",
@@ -73,6 +92,8 @@ def rechercher(request):
         places_restantes_calc__gt=0
     ).order_by("depart_prevu", "pk")
     page_obj = Paginator(trajets, 9).get_page(request.GET.get("page"))
+    for trajet in page_obj.object_list:
+        trajet.prix_affiche = trajet.prix if trajet.prix is not None else trajet.obtenir_prix()
     return render(
         request,
         "trajets/recherche.html",
@@ -82,6 +103,7 @@ def rechercher(request):
             "page_obj": page_obj,
             "ligne_selectionnee": ligne_selectionnee,
             "variantes": variantes,
+            "variante_selectionnee": variante_selectionnee,
         },
     )
 

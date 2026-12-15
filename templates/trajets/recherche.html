@@ -19,6 +19,17 @@
                 {% endfor %}
             </select>
         </div>
+        {% if ligne_selectionnee %}
+        <div class="filter-field">
+            <label for="variante">Variante de parcours</label>
+            <select id="variante" name="variante">
+                <option value="">Toutes les variantes</option>
+                {% for variante in variantes %}
+                <option value="{{ variante.id }}" {% if variante_selectionnee.id == variante.id %}selected{% endif %}>{{ variante.nom }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
         <button type="submit">Afficher les trajets</button>
     </form>
     {% if filtre_invalide %}
@@ -96,7 +107,7 @@
             </p>
             <div class="trip-price">
                 <span class="muted">Prix par passager</span>
-                <strong>{% if trajet.prix is not None %}{{ trajet.prix|floatformat:"-2" }} FCFA{% else %}Non configuré{% endif %}</strong>
+                <strong>{% if trajet.prix_affiche is not None %}{{ trajet.prix_affiche|floatformat:"-2" }} FCFA{% else %}Non configuré{% endif %}</strong>
             </div>
             {% if user.is_authenticated and user.role == "PASSAGER" %}
                 <a class="primary-button" href="{% url 'reserver' trajet.id %}">Voir et réserver <span aria-hidden="true">→</span></a>
@@ -114,11 +125,11 @@
     {% if page_obj and page_obj.paginator.num_pages > 1 %}
         <nav class="pagination" aria-label="Pagination des trajets">
             {% if page_obj.has_previous %}
-                <a class="action-button" href="?ligne={{ ligne_selectionnee.id }}&page={{ page_obj.previous_page_number }}">Précédent</a>
+                <a class="action-button" href="?ligne={{ ligne_selectionnee.id }}{% if variante_selectionnee %}&amp;variante={{ variante_selectionnee.id }}{% endif %}&amp;page={{ page_obj.previous_page_number }}">Précédent</a>
             {% endif %}
             <span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
             {% if page_obj.has_next %}
-                <a class="action-button" href="?ligne={{ ligne_selectionnee.id }}&page={{ page_obj.next_page_number }}">Suivant</a>
+                <a class="action-button" href="?ligne={{ ligne_selectionnee.id }}{% if variante_selectionnee %}&amp;variante={{ variante_selectionnee.id }}{% endif %}&amp;page={{ page_obj.next_page_number }}">Suivant</a>
             {% endif %}
         </nav>
     {% endif %}

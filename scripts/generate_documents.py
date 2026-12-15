@@ -40,7 +40,7 @@ APP_DESCRIPTIONS = {
 }
 SERVICE_MODULES = (
     ("utilisateurs/services/profiles.py", "Synchronisation des profils liés au rôle utilisateur."),
-    ("vehicules/services/categories.py", "Calcul de catégorie à partir des critères actifs."),
+    ("vehicules/services/categories.py", "Calcul fixe des catégories sur quatre niveaux."),
     ("vehicules/services/verification.py", "Transitions de vérification des véhicules."),
     ("trajets/services/availability.py", "Validation des créneaux, horaires et départs autorisés."),
     ("trajets/services/publication.py", "Publication d'un trajet et création de disponibilité."),
@@ -350,7 +350,7 @@ def cahier_pdf():
         ("Acteurs", "Le conducteur gère son véhicule, publie un trajet et suit les réservations. Le passager recherche, réserve, confirme, paie et évalue. L'administrateur contrôle les données, configure les règles et traite les incidents."),
         ("Fonctionnalités", "Authentification et profils; catégories de véhicules; corridors et horaires administrables; demande passager en file FIFO; attribution automatique et contrôle de capacité; réattribution après annulation; confirmations de prise en charge; double confirmation d'un paiement en personne; incidents; évaluations; tableaux de bord."),
         ("Itinéraires de référence", "Les corridors Leboudi, Nomayos, Soa et Mbankomo relient leur commune au Poste central dans les deux sens et proposent trois variantes par sens. Les distances inconnues ne sont pas inventées; les retours des trois nouveaux axes restent à valider."),
-        ("Valeurs par défaut et mise en service", "Les migrations installent des durées indicatives (120 minutes pour Leboudi, 90 minutes ailleurs et 15 minutes d'embarquement) ainsi que des tarifs de base par passager : 1 000 FCFA ECO, 1 500 FCFA ECO+ et 2 000 FCFA PRESTIGE. L'administration peut les modifier; ils doivent être vérifiés avant exploitation. Les distances inconnues restent non renseignées."),
+        ("Valeurs par défaut et mise en service", "Les migrations installent des durées indicatives (120 minutes pour Leboudi, 90 minutes ailleurs et 15 minutes d'embarquement) ainsi que les tarifs de base : 1 000 FCFA ECO, 1 500 FCFA CONFORT, 2 000 FCFA CONFORT PLUS et 2 500 FCFA PRESTIGE. Les tarifs peuvent être ajustés; les seuils de classement restent fixes. Les distances inconnues restent non renseignées."),
         ("Contraintes techniques", "Application Django avec utilisateur personnalisé, ORM relationnel, SQLite en local et PostgreSQL par DATABASE_URL en production, interface HTML/CSS responsive, services métier et migrations. Le déploiement Render/Neon est préparé mais doit être connecté manuellement."),
         ("Résultat attendu", "Une application modulaire, maintenable, documentée et vérifiée par des tests automatisés, adaptée à une présentation universitaire de niveau L2."),
     ]
