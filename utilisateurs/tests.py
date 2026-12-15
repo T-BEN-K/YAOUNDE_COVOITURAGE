@@ -62,6 +62,37 @@ class UtilisateurTest(TestCase):
         self.assertTrue(admin.check_password("Temporary-Admin-2026!"))
         self.assertEqual(admin.role, Utilisateur.Role.ADMINISTRATEUR)
 
+    def test_ensure_admin_promotes_existing_user_without_resetting_matching_password(self):
+        password = "Short-Admin1!"
+        admin = Utilisateur.objects.create_user(
+            username="existing-admin-account",
+            password=password,
+            role=Utilisateur.Role.PASSAGER,
+        )
+        original_password_hash = admin.password
+        environment = {
+            "DJANGO_ADMIN_USERNAME": admin.username,
+            "DJANGO_ADMIN_PASSWORD": password,
+        }
+        previous = {key: os.environ.get(key) for key in environment}
+        try:
+            os.environ.update(environment)
+            call_command("ensure_admin")
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+        admin.refresh_from_db()
+        self.assertEqual(admin.password, original_password_hash)
+        self.assertTrue(admin.check_password(password))
+        self.assertEqual(admin.role, Utilisateur.Role.ADMINISTRATEUR)
+        self.assertTrue(admin.is_active)
+        self.assertTrue(admin.is_staff)
+        self.assertTrue(admin.is_superuser)
+
     def test_ensure_admin_verify_only_does_not_modify_or_disclose_password(self):
         password = "Temporary-Admin-2026!"
         admin = Utilisateur.objects.create_superuser(

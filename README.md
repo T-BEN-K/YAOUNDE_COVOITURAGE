@@ -14,7 +14,9 @@ python manage.py runserver
 
 Le site est servi sur `http://127.0.0.1:8000/`. Pour créer un compte d'administration Django, exécuter `python manage.py createsuperuser`. L'administration métier est accessible dans le site, sous `/gestion-admin/`.
 
-Pour un redéploiement sécurisé avec compte administrateur temporaire, définir dans Render les variables `DJANGO_ADMIN_USERNAME`, `DJANGO_ADMIN_PASSWORD` et `DJANGO_ADMIN_EMAIL`, puis utiliser `ensure_admin` au build. Ces variables ne sont jamais écrites dans le dépôt. Le mot de passe doit contenir au moins 14 caractères et doit être changé depuis `/admin/password_change/` après la première connexion.
+Pour créer le compte administrateur local `TBK`, renseigner `DJANGO_ADMIN_PASSWORD` dans `.env` avec un mot de passe unique d'au moins 14 caractères, puis exécuter `python manage.py ensure_admin`. Le même compte permet de se connecter au site et à l'administration Django (`/admin/`); Django stocke un hash du mot de passe, pas sa valeur en clair. Ne mettez jamais le mot de passe dans le dépôt, `.env.example` ou `render.yaml`.
+
+Pour un redéploiement avec compte administrateur, définir dans Render les variables `DJANGO_ADMIN_USERNAME`, `DJANGO_ADMIN_PASSWORD` et `DJANGO_ADMIN_EMAIL`, puis utiliser `ensure_admin` au build. Ces variables ne sont jamais écrites dans le dépôt. Si un mot de passe temporaire est utilisé, il doit être changé depuis `/admin/password_change/` après la première connexion.
 
 Copier `.env.example` vers `.env` pour conserver les valeurs locales à renseigner. Django charge automatiquement ce fichier ignoré par Git. Ne jamais enregistrer le vrai mot de passe ou la clé secrète dans `.env.example`, dans le dépôt ou dans `render.yaml`. Pour PostgreSQL local, définir `DATABASE_URL`; sans cette variable, le projet continue d'utiliser SQLite.
 

@@ -23,12 +23,15 @@ class Command(BaseCommand):
             self.stdout.write("Compte administrateur non modifié: variables absentes.")
             return
 
-        if len(password) < 14:
+        User = get_user_model()
+        user = User.objects.filter(username=username).first()
+        password_matches_existing_user = (
+            user is not None and user.check_password(password)
+        )
+        if len(password) < 14 and not password_matches_existing_user:
             raise SystemExit("DJANGO_ADMIN_PASSWORD doit contenir au moins 14 caractères.")
 
-        User = get_user_model()
         if options["verify_only"]:
-            user = User.objects.filter(username=username).first()
             if user is None:
                 self.stdout.write("status=missing")
                 return
