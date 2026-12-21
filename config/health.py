@@ -8,6 +8,11 @@ import os
 
 @require_GET
 def health_check(request):
+    return JsonResponse({"status": "ok"})
+
+
+@require_GET
+def database_health_check(request):
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")

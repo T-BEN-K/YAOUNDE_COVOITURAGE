@@ -18,10 +18,11 @@ from django.contrib import admin
 from django.conf import settings
 from django.conf.urls.static import static
 from django.urls import include, path
-from .health import health_check
+from .health import database_health_check, health_check
 
 urlpatterns = [
     path('health/', health_check, name='health_check'),
+    path('health/database/', database_health_check, name='database_health_check'),
     path('admin/', admin.site.urls),
     path('', include('gestion.urls')),
     path('utilisateurs/', include('utilisateurs.urls')),
