@@ -1,58 +1,24 @@
 {% extends "base.html" %}
 {% block title %}Administration{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">Gestion de la plateforme</span>
-            <h1>Tableau de bord administrateur</h1>
-            <p>Consultez l'activité et accédez rapidement aux principaux réglages.</p>
-        </div>
+<section>
+    <span class="eyebrow">Administration</span><h1>Tableau de bord</h1>
+    <div class="grid grid-4">
+        <article class="stat"><strong>{{ utilisateurs }}</strong><span>Utilisateurs</span></article>
+        <article class="stat"><strong>{{ conducteurs }}</strong><span>Conducteurs</span></article>
+        <article class="stat"><strong>{{ passagers }}</strong><span>Passagers</span></article>
+        <article class="stat"><strong>{{ vehicules }}</strong><span>Véhicules</span></article>
+        <article class="stat"><strong>{{ trajets }}</strong><span>Trajets</span></article>
+        <article class="stat"><strong>{{ reservations }}</strong><span>Réservations</span></article>
+        <article class="stat"><strong>{{ paiements }}</strong><span>Paiements confirmés</span></article>
+        <article class="stat"><strong>{{ incidents }}</strong><span>Incidents à traiter</span></article>
     </div>
-    <nav class="actions" aria-label="Actions principales">
-        <a class="primary-button" href="{% url 'admin_files' %}">Suivre les opérations</a>
-        <a class="action-button" href="{% url 'admin_utilisateurs' %}">Utilisateurs</a>
-        <a class="action-button" href="{% url 'admin_vehicules' %}">Véhicules</a>
-        <a class="action-button" href="{% url 'admin_parametres' 'lignes' %}">Lignes et horaires</a>
-        <a class="action-button" href="{% url 'admin_parametres' 'tarifs' %}">Tarifs</a>
-        <a class="action-button" href="{% url 'admin_incidents' %}">Incidents</a>
+    <nav class="admin-nav">
+        <a href="{% url 'admin_utilisateurs' %}">Utilisateurs</a>
+        <a href="{% url 'admin_parametres' 'lignes' %}">Lignes</a>
+        <a href="{% url 'admin_parametres' 'variantes' %}">Variantes</a>
+        <a href="{% url 'admin_parametres' 'etapes' %}">Étapes</a>
+        <a href="{% url 'admin_parametres' 'vehicules' %}">Véhicules</a>
     </nav>
-    <div class="grid grid-4 dashboard-section">
-        <article class="card stat"><strong>{{ passagers }}</strong>Passagers</article>
-        <article class="card stat"><strong>{{ conducteurs }}</strong>Conducteurs</article>
-        <article class="card stat"><strong>{{ vehicules_actifs }}</strong>Véhicules actifs</article>
-        <article class="card stat"><strong>{{ trajets_ouverts }}</strong>Trajets ouverts</article>
-        <article class="card stat"><strong>{{ trajets_en_cours }}</strong>Trajets en cours</article>
-        <article class="card stat"><strong>{{ reservations_attente }}</strong>Réservations en attente</article>
-        <article class="card stat"><strong>{{ reservations_confirmees }}</strong>Réservations confirmées</article>
-        <article class="card stat"><strong>{{ reservations_en_cours }}</strong>Réservations en cours</article>
-        <article class="card stat"><strong>{{ reservations_terminees }}</strong>Trajets terminés</article>
-        <article class="card stat"><strong>{{ reservations_annulees }}</strong>Réservations annulées</article>
-        <article class="card stat"><strong>{{ paiements_en_attente }}</strong>Paiements en attente</article>
-        <article class="card stat"><strong>{{ incidents }}</strong>Incidents non résolus</article>
-    </div>
-    <section class="dashboard-section" aria-labelledby="activity-heading">
-        <div class="section-heading"><div><span class="eyebrow">Suivi</span><h2 id="activity-heading">Activité récente</h2></div></div>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Passager</th><th>Trajet</th><th>Date</th><th>Statut</th></tr></thead>
-                <tbody>
-                    {% for reservation in activite %}
-                        <tr>
-                            <td>{{ reservation.passager.get_full_name|default:reservation.passager.username }}</td>
-                            <td>
-                                {{ reservation.itineraire_snapshot.ligne|default:reservation.trajet.ligne.nom }}
-                                · {{ reservation.itineraire_snapshot.variante|default:reservation.trajet.variante.nom }}
-                            </td>
-                            <td>{{ reservation.date_reservation|date:"d/m/Y H:i" }}</td>
-                            <td><span class="badge">{{ reservation.get_statut_display }}</span></td>
-                        </tr>
-                    {% empty %}
-                        <tr><td colspan="4">Aucune activité pour le moment.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
 </section>
 {% endblock %}

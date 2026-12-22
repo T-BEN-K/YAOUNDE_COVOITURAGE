@@ -1,60 +1,49 @@
 {% extends "base.html" %}
-{% block title %}{{ titre }}{% endblock %}
+{% block title %}Administration — {{ section }}{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="section-heading">
-        <div><span class="eyebrow">Administration</span><h1>{{ titre }}</h1><p>Modifiez les données de référence utilisées par les trajets et les réservations.</p></div>
-    </div>
-    <div class="admin-layout">
-        <aside class="card admin-navigation" aria-label="Sections de configuration">
-            <h2>Configuration</h2>
-            <a href="{% url 'admin_parametres' 'lignes' %}">Lignes</a>
-            <a href="{% url 'admin_parametres' 'etapes' %}">Étapes</a>
-            <a href="{% url 'admin_parametres' 'variantes' %}">Variantes</a>
-            <a href="{% url 'admin_parametres' 'horaires' %}">Horaires</a>
-            <a href="{% url 'admin_parametres' 'tarifs' %}">Tarifs</a>
-            <a href="{% url 'admin_parametres' 'categories' %}">Catégories</a>
-            <a href="{% url 'admin_parametres' 'annonces' %}">Annonces</a>
-            <a href="{% url 'admin_parametres' 'parametres' %}">Paramètres généraux</a>
-        </aside>
-        <div class="admin-content">
-            <div class="form-card card">
-                <h2>{% if form.instance.pk %}Modifier l'élément{% else %}Ajouter un élément{% endif %}</h2>
-                {% if section == "variantes" %}
-                    <p class="form-intro">Les étapes sont enregistrées dans l'ordre saisi, une par ligne. Indiquez la source et gardez le statut « À confirmer » tant que le parcours n'est pas vérifié.</p>
-                {% endif %}
-                <form method="post">
-                    {% csrf_token %}
-                    {{ form.as_p }}
-                    <button type="submit">Enregistrer</button>
-                </form>
-            </div>
-            <div class="section-heading"><div><h2>Éléments existants</h2></div></div>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Élément</th><th>Actions</th></tr></thead>
-                    <tbody>
-                        {% for objet in objets %}
-                            <tr>
-                                <td>{{ objet }}</td>
-                                <td>
-                                    <div class="actions">
-                                        <a class="action-button" href="?objet_id={{ objet.id }}">Modifier</a>
-                                        <form method="post">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="objet_id" value="{{ objet.id }}">
-                                            <input type="hidden" name="action" value="supprimer">
-                                            <button class="button-secondary" type="submit">Supprimer</button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        {% empty %}
-                            <tr><td colspan="2">Aucun élément enregistré.</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+<section>
+    <span class="eyebrow">Administration</span>
+    <h1>{{ section|title }}</h1>
+    <div class="grid grid-2">
+        <div class="card">
+            <h2>{% if item %}Modifier{% else %}Ajouter{% endif %}</h2>
+            <form method="post">
+                {% csrf_token %}
+                {% if item %}<input type="hidden" name="item_id" value="{{ item.pk }}">{% endif %}
+                {{ form.as_p }}
+                <button type="submit">Enregistrer</button>
+            </form>
+        </div>
+        <div class="card">
+            <h2>Éléments enregistrés</h2>
+            {% for element in items %}
+                <div class="list-row">
+                    <div><strong>{{ element }}</strong></div>
+                    <div>
+                        <a href="{% url 'admin_parametres' section %}?item_id={{ element.pk }}">Modifier</a>
+                        {% if section in "lignes variantes" %}
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="item_id" value="{{ element.pk }}">
+                                <input type="hidden" name="action" value="toggle">
+                                <button class="link-button" type="submit">
+                                    {% if element.active or element.actif %}Désactiver{% else %}Activer{% endif %}
+                                </button>
+                            </form>
+                        {% endif %}
+                        {% if section in "variantes etapes vehicules" %}
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="item_id" value="{{ element.pk }}">
+                                <input type="hidden" name="action" value="delete">
+                                <button class="link-button danger" type="submit">Supprimer</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% empty %}
+                <p>Aucun élément.</p>
+            {% endfor %}
         </div>
     </div>
 </section>

@@ -1,18 +1,18 @@
 from django.urls import path
+
 from .views import (
-    annuler_demande,
-    annuler_reservation,
-    confirmer_prise_charge,
-    demander_trajet,
+    confirmer_paiement,
+    confirmer_prise,
+    evaluer,
     reserver,
-    terminer_reservation,
+    signaler_incident,
 )
 
+
 urlpatterns = [
-    path("demander/", demander_trajet, name="demander_trajet"),
-    path("demander/<int:demande_id>/annuler/", annuler_demande, name="annuler_demande"),
-    path("<int:reservation_id>/annuler/", annuler_reservation, name="annuler_reservation"),
     path("<int:trajet_id>/reserver/", reserver, name="reserver"),
-    path("<int:reservation_id>/prise/<str:acteur>/", confirmer_prise_charge, name="confirmer_prise_charge"),
-    path("<int:reservation_id>/terminer/", terminer_reservation, name="terminer_reservation"),
+    path("<int:reservation_id>/prise/", confirmer_prise, name="confirmer_prise"),
+    path("<int:reservation_id>/paiement/", confirmer_paiement, name="confirmer_paiement"),
+    path("<int:reservation_id>/incident/", signaler_incident, name="signaler_incident"),
+    path("<int:reservation_id>/evaluer/", evaluer, name="evaluer"),
 ]

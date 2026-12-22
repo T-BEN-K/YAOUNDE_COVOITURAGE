@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Gestion des utilisateurs{% endblock %}
+{% block content %}
+<section>
+    <span class="eyebrow">Administration</span><h1>Utilisateurs</h1>
+    <div class="grid grid-2">
+        <div class="card">
+            <h2>Liste</h2>
+            {% for compte in utilisateurs %}
+                <div class="list-row">
+                    <div>
+                        <strong>{{ compte.username }}</strong>
+                        <span>{{ compte.get_role_display }} · {% if compte.is_active %}Actif{% else %}Suspendu{% endif %}</span>
+                    </div>
+                    <div>
+                        <a href="{% url 'admin_utilisateurs' %}?utilisateur_id={{ compte.pk }}">Modifier</a>
+                        {% if compte.pk != user.pk %}
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="utilisateur_id" value="{{ compte.pk }}">
+                                <input type="hidden" name="action" value="{% if compte.is_active %}suspendre{% else %}reactiver{% endif %}">
+                                <button class="link-button" type="submit">
+                                    {% if compte.is_active %}Suspendre{% else %}Réactiver{% endif %}
+                                </button>
+                            </form>
+                        {% else %}
+                            <small>Votre compte ne peut pas être suspendu.</small>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+        {% if utilisateur %}
+            <div class="card">
+                <h2>Modifier {{ utilisateur.username }}</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="utilisateur_id" value="{{ utilisateur.pk }}">
+                    {{ form.as_p }}
+                    <button type="submit">Enregistrer</button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

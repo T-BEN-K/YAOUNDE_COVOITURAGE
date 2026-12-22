@@ -1,18 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Connexion{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="form-card card">
-        <span class="eyebrow">Ravi de vous revoir</span>
-        <h1>Connectez-vous</h1>
-        <p class="form-intro">Accédez à vos réservations et à votre espace personnel.</p>
+<section class="narrow">
+    <div class="card">
+        <h1>Connexion</h1>
         <form method="post">
             {% csrf_token %}
-            <input type="hidden" name="next" value="{{ next|default:'' }}">
+            {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
             {{ form.as_p }}
             <button type="submit">Se connecter</button>
         </form>
-        <p class="form-intro">Vous n'avez pas encore de compte ? <a href="{% url 'inscription' %}">Créer un compte</a></p>
     </div>
 </section>
 {% endblock %}

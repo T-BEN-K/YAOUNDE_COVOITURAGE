@@ -1,138 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Rechercher un trajet{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">Votre prochain déplacement</span>
-            <h1>Rechercher un trajet</h1>
-            <p>Choisissez d'abord une ligne pour consulter ses variantes, puis les départs disponibles.</p>
-        </div>
-    </div>
-    <form method="get" class="card filter-form" aria-label="Filtrer les trajets">
-        <div class="filter-field">
-            <label for="ligne">Ligne</label>
-            <select id="ligne" name="ligne" required>
-                <option value="" {% if not ligne_selectionnee %}selected{% endif %} disabled>Choisissez une ligne</option>
-                {% for ligne in lignes %}
-                <option value="{{ ligne.id }}" {% if ligne_selectionnee.id == ligne.id %}selected{% endif %}>{{ ligne.nom }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        {% if ligne_selectionnee %}
-        <div class="filter-field">
-            <label for="variante">Variante de parcours</label>
-            <select id="variante" name="variante">
-                <option value="">Toutes les variantes</option>
-                {% for variante in variantes %}
-                <option value="{{ variante.id }}" {% if variante_selectionnee.id == variante.id %}selected{% endif %}>{{ variante.nom }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        {% endif %}
-        <button type="submit">Afficher les trajets</button>
+<section>
+    <div class="section-heading"><div><span class="eyebrow">Trajets disponibles</span><h1>Rechercher</h1></div></div>
+    <form method="get" class="filters">
+        <select name="ligne">
+            <option value="">Toutes les lignes</option>
+            {% for ligne in lignes %}
+                <option value="{{ ligne.pk }}">{{ ligne.nom }}</option>
+            {% endfor %}
+        </select>
+        <select name="sens">
+            <option value="">Tous les sens</option>
+            <option value="ALLER">Vers le Poste central</option>
+            <option value="RETOUR">Vers la localité</option>
+        </select>
+        <input type="date" name="date">
+        <button type="submit">Afficher</button>
     </form>
-    {% if filtre_invalide %}
-        <p class="errornote" role="alert">La ligne sélectionnée n'est pas valide. Choisissez une ligne dans la liste.</p>
-    {% endif %}
-    {% if ligne_selectionnee %}
-        <section class="card route-options">
-            <div class="section-heading">
-                <div>
-                    <span class="eyebrow">Ligne sélectionnée</span>
-                    <h2>{{ ligne_selectionnee.nom }}</h2>
-                    <p>Consultez les étapes et le niveau de vérification avant de choisir un départ.</p>
-                </div>
-            </div>
-            <div class="grid grid-2">
-                {% for variante in variantes %}
-                    <article class="card route-option">
-                        <h3>{{ variante.nom }}</h3>
-                        <p class="muted">{{ variante.get_statut_verification_display }}</p>
-                        <p class="card-copy">
-                            {% for etape in variante.etapes_ordonnees %}
-                                {% if not forloop.first %} → {% endif %}{{ etape.nom }}
-                            {% empty %}
-                                Étapes non renseignées.
-                            {% endfor %}
-                        </p>
-                        {% if variante.duree_estimee_minutes %}
-                            <p>Durée indicative : environ {{ variante.duree_estimee_minutes }} min</p>
-                        {% endif %}
-                        {% if variante.distance_totale is not None %}
-                            <p>Distance indicative : {{ variante.distance_totale }} km</p>
-                        {% endif %}
-                        <small class="muted">{{ variante.source_reference|default:"Source non documentée; parcours à vérifier." }}</small>
-                    </article>
-                {% empty %}
-                    <p>Aucune variante active n'est renseignée pour cette ligne.</p>
-                {% endfor %}
-            </div>
-        </section>
-    {% else %}
-        <p class="empty-state">Sélectionnez une ligne pour afficher ses variantes et ses départs.</p>
-    {% endif %}
-    {% if ligne_selectionnee %}
-    <div class="section-heading"><div><h2>Départs disponibles</h2></div></div>
-    <div class="grid grid-3 trip-grid">
+    <div class="grid grid-3">
         {% for trajet in trajets %}
-        <article class="card trip-card">
-            <div class="trip-card-top">
-                <div>
-                    <span class="eyebrow">Départ</span>
-                    <h2>{{ trajet.ligne.nom }}</h2>
-                </div>
-                <span class="tag">{{ trajet.depart_prevu|date:"d M · H:i" }}</span>
-            </div>
-            <div class="trip-detail">
-                {% if trajet.conducteur.photo %}
-                    <img class="profile-photo" src="{{ trajet.conducteur.photo.url }}" alt="Photo de {{ trajet.conducteur.get_full_name|default:trajet.conducteur.username }}">
+            <article class="card">
+                <span class="eyebrow">{{ trajet.get_sens_display }}</span>
+                <h2>{{ trajet.ligne.nom }}</h2>
+                <p>{{ trajet.variante.nom }}</p>
+                <p>{{ trajet.depart_prevu|date:"d/m/Y H:i" }} · {{ trajet.places_disponibles }} place(s)</p>
+                <p><strong>{{ trajet.obtenir_prix }} FCFA</strong></p>
+                {% if user.is_authenticated and user.est_passager %}
+                    <a class="button" href="{% url 'reserver' trajet.pk %}">Réserver</a>
+                {% elif not user.is_authenticated %}
+                    <a class="button" href="{% url 'connexion' %}?next={% url 'reserver' trajet.pk %}">Se connecter pour réserver</a>
                 {% endif %}
-                <div>
-                    <strong>{{ trajet.conducteur.get_full_name|default:trajet.conducteur.username }}</strong><br>
-                    <span class="muted">Conducteur · note {{ trajet.conducteur_note|default:"Nouveau"|floatformat:1 }}</span>
-                </div>
-            </div>
-            <div class="trip-detail">
-                <strong>Véhicule</strong>
-                <span>{{ trajet.vehicule.marque }} {{ trajet.vehicule.modele }} · {{ trajet.vehicule.couleur }}</span>
-            </div>
-            <div class="trip-meta">
-                <span class="tag">{{ trajet.vehicule.categorie.nom }}</span>
-                <span class="tag">{{ trajet.places_restantes_calc }} place{{ trajet.places_restantes_calc|pluralize:"s" }}</span>
-            </div>
-            <p class="card-copy">
-                Parcours : {{ trajet.variante.nom }}{% if trajet.variante.distance_totale is not None %} · distance indicative {{ trajet.variante.distance_totale }} km{% endif %}
-                {% for etape in trajet.variante.etapes_ordonnees %}{% if forloop.first %}<br><small>{% endif %}{{ etape.nom }}{% if not forloop.last %} → {% endif %}{% if forloop.last %}</small>{% endif %}{% empty %}<br><small>Étapes à confirmer avec le conducteur.</small>{% endfor %}
-            </p>
-            <div class="trip-price">
-                <span class="muted">Prix par passager</span>
-                <strong>{% if trajet.prix_affiche is not None %}{{ trajet.prix_affiche|floatformat:"-2" }} FCFA{% else %}Non configuré{% endif %}</strong>
-            </div>
-            {% if user.is_authenticated and user.role == "PASSAGER" %}
-                <a class="primary-button" href="{% url 'reserver' trajet.id %}">Voir et réserver <span aria-hidden="true">→</span></a>
-            {% elif not user.is_authenticated %}
-                <a class="action-button" href="{% url 'connexion' %}?next={% url 'reserver' trajet.id %}">Connectez-vous pour réserver</a>
-            {% endif %}
-        </article>
+            </article>
         {% empty %}
-            <div class="empty-state">
-                <h2>Aucun trajet pour cette recherche</h2>
-                <p>Revenez plus tard : de nouveaux départs sont publiés régulièrement.</p>
-            </div>
+            <p>Aucun trajet disponible pour ces critères.</p>
         {% endfor %}
     </div>
-    {% if page_obj and page_obj.paginator.num_pages > 1 %}
-        <nav class="pagination" aria-label="Pagination des trajets">
-            {% if page_obj.has_previous %}
-                <a class="action-button" href="?ligne={{ ligne_selectionnee.id }}{% if variante_selectionnee %}&amp;variante={{ variante_selectionnee.id }}{% endif %}&amp;page={{ page_obj.previous_page_number }}">Précédent</a>
-            {% endif %}
-            <span>Page {{ page_obj.number }} sur {{ page_obj.paginator.num_pages }}</span>
-            {% if page_obj.has_next %}
-                <a class="action-button" href="?ligne={{ ligne_selectionnee.id }}{% if variante_selectionnee %}&amp;variante={{ variante_selectionnee.id }}{% endif %}&amp;page={{ page_obj.next_page_number }}">Suivant</a>
-            {% endif %}
-        </nav>
-    {% endif %}
-    {% endif %}
 </section>
 {% endblock %}

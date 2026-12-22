@@ -1,18 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Connexion{% endblock %}
+{% block title %}Accueil — Yaoundé Covoiturage{% endblock %}
 {% block content %}
-<section class="container login-home">
-    <div class="form-card card login-card">
-        <span class="eyebrow">Yaoundé Covoiturage</span>
-        <h1>Connexion</h1>
-        <p class="form-intro">Connectez-vous pour accéder à votre espace passager, conducteur ou administrateur.</p>
-        {% if not user.is_authenticated %}
-        <form method="post" action="{% url 'connexion' %}">
-            {% csrf_token %}
-            {{ connexion_form.as_p }}
-            <button type="submit">Se connecter</button>
-        </form>
-        {% endif %}
+<section class="landing">
+    <div class="landing-copy">
+        <span class="eyebrow">Covoiturage à Yaoundé</span>
+        <h1>Un trajet simple, clair et organisé.</h1>
+        <p>Connectez-vous à votre espace ou créez votre compte pour commencer.</p>
+        <div class="landing-actions">
+            <a class="button" href="{% url 'connexion' %}">Se connecter</a>
+            <a class="button button-secondary" href="{% url 'inscription' %}">Créer un compte</a>
+        </div>
+    </div>
+    <div class="landing-visual" aria-hidden="true">
+        {% load static %}
+        <img src="{% static 'images/covoiturage-hero.svg' %}" alt="">
     </div>
 </section>
 {% endblock %}

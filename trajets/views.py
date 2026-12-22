@@ -1,135 +1,90 @@
+from datetime import datetime
+
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
-from django.core.paginator import Paginator
-from django.db.models import Prefetch
 from django.shortcuts import redirect, render
-from django.utils import timezone
 
-from reservations.services import annoter_notes_moyennes, annoter_places_restantes
-
-from .forms import TrajetForm
-from .models import Ligne, Trajet, Variante, VarianteEtape
-from .services import publier_trajet
+from vehicules.models import Vehicule
+from .forms import DisponibiliteForm, TrajetForm
+from .models import Disponibilite, Ligne, Trajet
 
 
-def rechercher(request):
-    lignes = Ligne.objects.filter(active=True)
-    ligne_id = request.GET.get("ligne")
-    variante_id = request.GET.get("variante")
-    variante_selectionnee = None
-    if ligne_id and not ligne_id.isdecimal():
-        return render(
-            request,
-            "trajets/recherche.html",
-            {
-                "lignes": lignes,
-                "trajets": [],
-                "variantes": [],
-                "ligne_selectionnee": None,
-                "filtre_invalide": True,
-            },
-        )
-    ligne_selectionnee = lignes.filter(pk=ligne_id).first() if ligne_id else None
-    if ligne_id and ligne_selectionnee is None:
-        return render(
-            request,
-            "trajets/recherche.html",
-            {
-                "lignes": lignes,
-                "trajets": [],
-                "variantes": [],
-                "ligne_selectionnee": None,
-                "filtre_invalide": True,
-            },
-        )
-
-    ordered_steps = Prefetch(
-        "etape_liaisons",
-        queryset=VarianteEtape.objects.select_related("etape").order_by("ordre", "pk"),
+def rechercher_trajets(request):
+    trajets = Trajet.objects.filter(statut=Trajet.Statut.OUVERT).select_related(
+        "ligne",
+        "variante",
+        "conducteur",
+        "vehicule",
     )
-    variantes = Variante.objects.none()
-    trajets = Trajet.objects.none()
-    if ligne_selectionnee:
-        variantes = (
-            ligne_selectionnee.variantes.filter(active=True)
-            .prefetch_related(ordered_steps)
-            .order_by("nom", "pk")
-        )
-        variante_selectionnee = variantes.filter(pk=variante_id).first() if variante_id else None
-        if variante_id and variante_selectionnee is None:
-            return render(
-                request,
-                "trajets/recherche.html",
-                {
-                    "lignes": lignes,
-                    "trajets": [],
-                    "variantes": variantes,
-                    "ligne_selectionnee": ligne_selectionnee,
-                    "variante_selectionnee": None,
-                    "filtre_invalide": True,
-                },
-            )
-        trajets = Trajet.objects.filter(
-            statut=Trajet.Statut.OUVERT,
-            depart_prevu__gt=timezone.now(),
-            ligne=ligne_selectionnee,
-            variante__active=True,
-        )
-        if variante_selectionnee:
-            trajets = trajets.filter(variante=variante_selectionnee)
-        trajets = trajets.select_related(
-            "conducteur",
-            "vehicule__categorie",
-            "ligne",
-            "variante",
-        ).prefetch_related(
-            Prefetch(
-                "variante__etape_liaisons",
-                queryset=VarianteEtape.objects.select_related("etape").order_by("ordre", "pk"),
-            )
-        )
-    trajets = annoter_notes_moyennes(annoter_places_restantes(trajets)).filter(
-        places_restantes_calc__gt=0
-    ).order_by("depart_prevu", "pk")
-    page_obj = Paginator(trajets, 9).get_page(request.GET.get("page"))
-    for trajet in page_obj.object_list:
-        trajet.prix_affiche = trajet.prix if trajet.prix is not None else trajet.obtenir_prix()
+    ligne_id = request.GET.get("ligne")
+    sens = request.GET.get("sens")
+    date = request.GET.get("date")
+    if ligne_id:
+        trajets = trajets.filter(ligne_id=ligne_id)
+    if sens in Trajet.Sens.values:
+        trajets = trajets.filter(sens=sens)
+    if date:
+        try:
+            date_obj = datetime.strptime(date, "%Y-%m-%d").date()
+            trajets = trajets.filter(depart_prevu__date=date_obj)
+        except ValueError:
+            pass
     return render(
         request,
         "trajets/recherche.html",
-        {
-            "lignes": lignes,
-            "trajets": page_obj.object_list,
-            "page_obj": page_obj,
-            "ligne_selectionnee": ligne_selectionnee,
-            "variantes": variantes,
-            "variante_selectionnee": variante_selectionnee,
-        },
+        {"trajets": trajets, "lignes": Ligne.objects.filter(active=True)},
     )
 
 
 @login_required
-def publier(request):
-    if request.user.role != "CONDUCTEUR":
+def publier_trajet(request):
+    if not request.user.est_conducteur():
         return redirect("tableau_bord")
     if request.method == "POST":
-        form = TrajetForm(request.POST, conducteur=request.user)
+        form = TrajetForm(request.POST)
         if form.is_valid():
-            try:
-                publier_trajet(
-                    request.user,
-                    ligne=form.cleaned_data["ligne"],
-                    variante=form.cleaned_data["variante"],
-                    vehicule=form.cleaned_data["vehicule"],
-                    depart_prevu=form.cleaned_data["depart_prevu"],
-                    programmer_automatiquement=(
-                        form.cleaned_data["mode_programmation"]
-                        == TrajetForm.Programmation.AUTOMATIQUE
-                    ),
+            trajet = form.save(commit=False)
+            trajet.conducteur = request.user
+            if trajet.vehicule.conducteur_id != request.user.pk:
+                form.add_error("vehicule", "Ce véhicule ne vous appartient pas.")
+            elif not Disponibilite.objects.filter(
+                conducteur=request.user,
+                vehicule=trajet.vehicule,
+                ligne=trajet.ligne,
+                depart_prevu=trajet.depart_prevu,
+                active=True,
+            ).exists():
+                form.add_error(
+                    None,
+                    "Déclarez d'abord votre disponibilité pour ce départ.",
                 )
+            else:
+                trajet.save()
                 return redirect("conducteur_dashboard")
-            except ValidationError as error:
-                form.add_error(None, error)
     else:
-        form = TrajetForm(conducteur=request.user)
+        form = TrajetForm()
+    form.fields["vehicule"].queryset = Vehicule.objects.filter(
+        conducteur=request.user,
+    )
     return render(request, "trajets/publier.html", {"form": form})
+
+
+@login_required
+def declarer_disponibilite(request):
+    if not request.user.est_conducteur():
+        return redirect("tableau_bord")
+    if request.method == "POST":
+        form = DisponibiliteForm(request.POST)
+        if form.is_valid():
+            disponibilite = form.save(commit=False)
+            disponibilite.conducteur = request.user
+            if disponibilite.vehicule.conducteur_id != request.user.pk:
+                form.add_error("vehicule", "Ce véhicule ne vous appartient pas.")
+            else:
+                disponibilite.save()
+                return redirect("conducteur_dashboard")
+    else:
+        form = DisponibiliteForm()
+    form.fields["vehicule"].queryset = Vehicule.objects.filter(
+        conducteur=request.user,
+    )
+    return render(request, "trajets/disponibilite.html", {"form": form})

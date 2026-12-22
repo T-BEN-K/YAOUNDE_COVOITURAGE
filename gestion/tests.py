@@ -1,67 +1,131 @@
+from decimal import Decimal
+
+from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
-from utilisateurs.models import Utilisateur
-from vehicules.models import Categorie, Vehicule
+
+from trajets.models import Ligne, Variante, VarianteEtape
+from utilisateurs.models import Personne
 
 
-class PublicPagesTest(TestCase):
-    def test_homepage_renders(self):
-        response = self.client.get(reverse("accueil"))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Connexion")
-        self.assertContains(response, "name=\"username\"")
-        self.assertContains(response, "name=\"password\"")
-        self.assertNotContains(response, "Trouver un trajet")
-        self.assertNotContains(response, "Accès administrateur")
-        self.assertNotContains(response, "Créer un compte")
+class SeedBaseTest(TestCase):
+    def test_seed_base_cree_quatre_lignes_et_douze_variantes(self):
+        call_command("seed_base")
 
-    def test_trip_search_renders_seeded_routes(self):
-        response = self.client.get(reverse("rechercher_trajets"))
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Ligne.objects.count(), 4)
+        self.assertEqual(Variante.objects.count(), 12)
 
-    def test_authentication_and_announcements_pages_render(self):
-        self.assertEqual(self.client.get(reverse("inscription")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("connexion")).status_code, 200)
-        self.assertEqual(self.client.get(reverse("annonces")).status_code, 200)
+    def test_leboudi_conserve_les_distances_du_cahier(self):
+        call_command("seed_base")
 
-    def test_role_dashboards_render(self):
-        conducteur = Utilisateur.objects.create_user(username="driver-dashboard", password="Test-123456!", role=Utilisateur.Role.CONDUCTEUR)
+        ligne = Ligne.objects.get(nom="Leboudi ↔ Poste central")
+        variantes = {
+            variante.nom: variante
+            for variante in Variante.objects.filter(ligne=ligne)
+        }
+        self.assertEqual(variantes["Variante 1"].distance_totale, Decimal("16"))
+        self.assertEqual(variantes["Variante 2"].distance_totale, Decimal("15"))
+        self.assertEqual(variantes["Variante 3"].distance_totale, Decimal("15"))
+        self.assertEqual(
+            variantes["Variante 1"].verification,
+            Variante.Verification.DEVOIR,
+        )
+
+        distances = list(
+            VarianteEtape.objects.filter(variante=variantes["Variante 1"])
+            .order_by("ordre")
+            .values_list("distance_depuis_precedente", flat=True)
+        )
+        self.assertEqual(
+            distances,
+            [None, Decimal("4"), Decimal("6"), Decimal("4"), Decimal("2")],
+        )
+
+
+class PageAccessTest(TestCase):
+    def test_pages_publiques_sont_accessibles(self):
+        for url_name in (
+            "accueil",
+            "connexion",
+            "inscription",
+            "rechercher_trajets",
+            "health_check",
+        ):
+            with self.subTest(url_name=url_name):
+                response = self.client.get(reverse(url_name))
+                self.assertEqual(response.status_code, 200)
+
+    def test_pages_privees_redirigent_ver_les_connexion(self):
+        urls = (
+            reverse("tableau_bord"),
+            reverse("conducteur_dashboard"),
+            reverse("passager_dashboard"),
+            reverse("admin_dashboard"),
+            reverse("admin_utilisateurs"),
+            reverse("admin_parametres", args=["lignes"]),
+            reverse("profil"),
+            reverse("mes_vehicules"),
+            reverse("ajouter_vehicule"),
+            reverse("modifier_vehicule", args=[999]),
+            reverse("publier_trajet"),
+            reverse("declarer_disponibilite"),
+            reverse("reserver", args=[999]),
+            reverse("confirmer_prise", args=[999]),
+            reverse("confirmer_paiement", args=[999]),
+            reverse("signaler_incident", args=[999]),
+            reverse("evaluer", args=[999]),
+        )
+
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response.url.startswith(reverse("connexion")))
+
+    def test_les_roles_sont_rediriges_vers_leur_espace(self):
+        passager = Personne.objects.create_user(
+            username="passager-page",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        self.client.force_login(passager)
+
+        response = self.client.get(reverse("conducteur_dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("tableau_bord"))
+
+        conducteur = Personne.objects.create_user(
+            username="conducteur-page",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
         self.client.force_login(conducteur)
-        self.assertEqual(self.client.get(reverse("conducteur_dashboard")).status_code, 200)
-        passager = Utilisateur.objects.create_user(username="passenger-dashboard", password="Test-123456!", role=Utilisateur.Role.PASSAGER)
+        response = self.client.get(reverse("passager_dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("tableau_bord"))
+
+    def test_les_espaces_de_role_sont_rendus(self):
+        passager = Personne.objects.create_user(
+            username="passager-rendu",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
         self.client.force_login(passager)
         self.assertEqual(self.client.get(reverse("passager_dashboard")).status_code, 200)
 
-    def test_frontend_administration_pages_render(self):
-        admin = Utilisateur.objects.create_user(
-            username="frontend-admin",
-            password="Test-123456!",
-            role=Utilisateur.Role.ADMINISTRATEUR,
+        conducteur = Personne.objects.create_user(
+            username="conducteur-rendu",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        self.client.force_login(conducteur)
+        self.assertEqual(self.client.get(reverse("conducteur_dashboard")).status_code, 200)
+
+        admin = Personne.objects.create_user(
+            username="admin-rendu",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.ADMINISTRATEUR,
             is_staff=True,
         )
         self.client.force_login(admin)
-        paths = [
-            reverse("admin_dashboard"),
-            reverse("admin_utilisateurs"),
-            reverse("admin_vehicules"),
-            reverse("admin_incidents"),
-            reverse("admin_parametres", args=["lignes"]),
-        ]
-        for path in paths:
-            with self.subTest(path=path):
-                self.assertEqual(self.client.get(path).status_code, 200)
-        conducteur = Utilisateur.objects.create_user(username="admin-edit-driver", password="Test-123456!", role=Utilisateur.Role.CONDUCTEUR)
-        categorie, _ = Categorie.objects.get_or_create(nom=Categorie.Nom.ECO, defaults={"seuil_minimum": 0})
-        vehicle = Vehicule.objects.create(
-            conducteur=conducteur,
-            marque="Toyota",
-            modele="Vitz",
-            couleur="Noire",
-            immatriculation="ADMIN-EDIT-01",
-            capacite_max=3,
-            categorie=categorie,
-        )
-        self.assertEqual(
-            self.client.get(reverse("admin_modifier_vehicule", args=[vehicle.id])).status_code,
-            200,
-        )
+        self.assertEqual(self.client.get(reverse("admin_dashboard")).status_code, 200)

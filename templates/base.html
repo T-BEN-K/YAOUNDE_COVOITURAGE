@@ -3,48 +3,49 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#103c32">
-    <title>{% block title %}Mobilité partagée à Yaoundé{% endblock %} · Yaoundé Covoiturage</title>
+    <title>{% block title %}Yaoundé Covoiturage{% endblock %}</title>
     {% load static %}
-    <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
-    <link rel="stylesheet" href="{% static 'css/site.css' %}">
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
 <body>
-    <a class="skip-link" href="#main-content">Aller au contenu principal</a>
-    <nav class="navbar" aria-label="Navigation principale">
-        <a class="brand" href="{% url 'accueil' %}">YAOUNDÉ<span>Covoiturage</span></a>
-        <div class="nav-links">
+    <header class="site-header">
+        <a class="brand" href="{% url 'accueil' %}">
+            <span class="brand-mark">YC</span>
+            <span>Yaoundé Covoiturage</span>
+        </a>
+        <nav>
             {% if user.is_authenticated %}
-                {% if user.role == "ADMINISTRATEUR" or user.is_staff %}
-                    <a href="{% url 'admin_dashboard' %}">Administration</a>
-                    <a href="{% url 'admin_files' %}">Opérations</a>
-                {% elif user.role == "CONDUCTEUR" %}
-                    <a href="{% url 'conducteur_dashboard' %}">Mes trajets</a>
+                {% if user.est_conducteur %}
+                    <a href="{% url 'conducteur_dashboard' %}">Espace conducteur</a>
                     <a href="{% url 'mes_vehicules' %}">Mes véhicules</a>
-                {% else %}
-                    <a href="{% url 'passager_dashboard' %}">Mes trajets</a>
-                    <a href="{% url 'rechercher_trajets' %}">Rechercher</a>
+                {% elif user.est_passager %}
+                    <a href="{% url 'passager_dashboard' %}">Mon espace</a>
+                {% elif user.est_administrateur %}
+                    <a href="{% url 'admin_dashboard' %}">Administration</a>
                 {% endif %}
                 <a href="{% url 'profil' %}">Profil</a>
                 <form method="post" action="{% url 'deconnexion' %}">
                     {% csrf_token %}
                     <button class="link-button" type="submit">Déconnexion</button>
                 </form>
+            {% elif request.resolver_match.url_name != 'accueil' %}
+                {% if request.resolver_match.url_name != 'connexion' %}
+                    <a href="{% url 'connexion' %}">Connexion</a>
+                {% endif %}
+                {% if request.resolver_match.url_name != 'inscription' %}
+                    <a class="button button-small" href="{% url 'inscription' %}">Créer un compte</a>
+                {% endif %}
             {% endif %}
-        </div>
-    </nav>
-    <main id="main-content">
-        {% if messages %}
-            <div class="messages" aria-label="Notifications">
-                {% for message in messages %}
-                    <div class="message {{ message.tags }}" {% if "error" in message.tags %}role="alert"{% else %}role="status"{% endif %}>{{ message }}</div>
-                {% endfor %}
-            </div>
-        {% endif %}
+        </nav>
+    </header>
+    <main>
+        {% for message in messages %}
+            <div class="alert">{{ message }}</div>
+        {% endfor %}
         {% block content %}{% endblock %}
     </main>
-    <footer class="footer">
-        <p><strong>Yaoundé Covoiturage</strong> · Des trajets partagés, simplement.</p>
+    <footer>
+        <p>Application simple de covoiturage pour les lignes périurbaines de Yaoundé.</p>
     </footer>
 </body>
 </html>

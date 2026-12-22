@@ -1,161 +1,46 @@
 {% extends "base.html" %}
-{% block title %}Espace passager{% endblock %}
+{% block title %}Mon espace passager{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="section-heading">
-        <div>
-            <span class="eyebrow">Votre espace</span>
-            <h1>Bonjour{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
-            <p>Suivez votre réservation, confirmez les étapes du trajet et retrouvez votre historique.</p>
-        </div>
-        <div class="actions">
-            <a class="primary-button" href="{% url 'rechercher_trajets' %}">Rechercher un trajet</a>
-            <a class="action-button" href="{% url 'signaler_incident' %}">Signaler un incident</a>
-        </div>
-    </div>
-
-    <section class="dashboard-section" aria-labelledby="reservation-active-heading">
-        <h2 id="reservation-active-heading">Réservation active</h2>
-        {% if reservation_active %}
-            <article class="card">
-                <div class="trip-card-top">
-                    <div><span class="eyebrow">{{ reservation_active.trajet.get_statut_display }}</span><h3>{{ reservation_active.trajet.ligne.nom }}</h3></div>
-                    <span class="badge">{{ reservation_active.get_statut_display }}</span>
-                </div>
-                <div class="trip-detail">
-                    {% if reservation_active.trajet.conducteur.photo %}
-                        <img class="profile-photo" src="{{ reservation_active.trajet.conducteur.photo.url }}" alt="Photo du conducteur">
-                    {% endif %}
-                    <span><strong>Conducteur</strong><br>{{ reservation_active.trajet.conducteur.get_full_name|default:reservation_active.trajet.conducteur.username }}</span>
-                </div>
-                <div class="grid grid-2">
-                    <p><strong>Véhicule</strong><br>{{ reservation_active.trajet.vehicule.marque }} {{ reservation_active.trajet.vehicule.modele }} · {{ reservation_active.trajet.vehicule.couleur }}</p>
-                    <p><strong>Parcours réservé</strong><br>{{ reservation_active.itineraire_snapshot.variante|default:reservation_active.trajet.variante.nom }}{% if reservation_active.itineraire_snapshot.distance_km %} · distance indicative {{ reservation_active.itineraire_snapshot.distance_km }} km{% endif %}<br><small>{% for etape in reservation_active.itineraire_snapshot.etapes %}{% if not forloop.first %} → {% endif %}{{ etape }}{% empty %}Étapes non archivées{% endfor %}</small></p>
-                    <p><strong>Départ</strong><br>{{ reservation_active.trajet.depart_prevu|date:"l d F Y à H:i" }}</p>
-                    <p><strong>Catégorie acceptée</strong><br>{{ reservation_active.categorie_acceptee }}</p>
-                </div>
-                <div class="trip-meta">
-                    <span class="tag">Votre confirmation : {% if reservation_active.confirmation_passager %}reçue{% else %}à confirmer{% endif %}</span>
-                    <span class="tag">Conducteur : {% if reservation_active.confirmation_conducteur %}confirmé{% else %}en attente{% endif %}</span>
-                </div>
-                <p class="trip-price">
-                    <span>Paiement en personne · {{ reservation_active.prix|floatformat:"-2" }} FCFA</span>
-                    <strong>{% if paiement_actif and paiement_actif.confirme_le %}Enregistré{% else %}En attente des deux confirmations{% endif %}</strong>
-                </p>
-                {% if not paiement_actif or not paiement_actif.confirme_le %}
-                    <p class="card-copy">
-                        Confirmation du passager : {% if reservation_active.confirmation_paiement_passager %}reçue{% else %}en attente{% endif %} ·
-                        conducteur : {% if reservation_active.confirmation_paiement_conducteur %}reçue{% else %}en attente{% endif %}.
-                    </p>
-                {% endif %}
-                {% if reservation_active.statut != "EN_COURS" and not reservation_active.confirmation_passager %}
-                    <p class="card-copy">Confirmez la prise en charge lorsque vous retrouvez votre conducteur.</p>
-                {% elif reservation_active.statut == "CONFIRMEE" %}
-                    <p class="card-copy">Votre confirmation est enregistrée. Le trajet commencera lorsque le conducteur aura également confirmé.</p>
-                {% endif %}
-                <div class="actions">
-                    {% if not reservation_active.confirmation_passager %}
-                        <form method="post" action="{% url 'confirmer_prise_charge' reservation_active.id 'passager' %}">
-                            {% csrf_token %}
-                            <button type="submit">Confirmer la prise en charge</button>
-                        </form>
-                    {% endif %}
-                    {% if reservation_active.statut == "EN_COURS" %}
-                        <form method="post" action="{% url 'terminer_reservation' reservation_active.id %}">
-                            {% csrf_token %}
-                            <button type="submit">Terminer le trajet</button>
-                        </form>
-                    {% endif %}
-                    {% if reservation_active_annulable %}
-                        <form method="post" action="{% url 'annuler_reservation' reservation_active.id %}">
-                            {% csrf_token %}
-                            <button class="button-secondary" type="submit">Annuler ma réservation</button>
-                        </form>
-                    {% endif %}
-                    {% if not reservation_active.confirmation_paiement_passager %}
-                        <form method="post" action="{% url 'confirmer_paiement' reservation_active.id %}">
-                            {% csrf_token %}
-                            <button class="button-secondary" type="submit">Confirmer le paiement en personne</button>
-                        </form>
-                    {% endif %}
-                </div>
-            </article>
-        {% elif demande_en_attente %}
-            <article class="card">
-                <div class="trip-card-top">
-                    <div><span class="eyebrow">File d'attente</span><h3>{{ demande_en_attente.ligne.nom }}</h3></div>
-                    <span class="badge">{{ demande_en_attente.get_statut_display }}</span>
-                </div>
-                <p>Votre demande pour le {{ demande_en_attente.date_service|date:"l d F Y" }}, entre
-                    {{ demande_en_attente.regle_horaire.heure_ouverture|time:"H:i" }} et
-                    {{ demande_en_attente.regle_horaire.heure_fermeture|time:"H:i" }},
-                    attend un véhicule compatible. L'attribution suit l'ordre d'arrivée.</p>
-                <form method="post" action="{% url 'annuler_demande' demande_en_attente.id %}">
+<section>
+    <span class="eyebrow">Passager</span><h1>Mon espace</h1>
+    {% if reservation_active %}
+        <article class="card">
+            <h2>Réservation active</h2>
+            <p>{{ reservation_active.trajet.ligne.nom }} · {{ reservation_active.trajet.get_sens_display }}</p>
+            <p>{{ reservation_active.trajet.depart_prevu|date:"d/m/Y H:i" }}</p>
+            <p>Position {{ reservation_active.ordre_arrivee }} · {{ reservation_active.get_statut_display }}</p>
+            {% if not reservation_active.confirmation_passager %}
+                <form method="post" action="{% url 'confirmer_prise' reservation_active.pk %}">
                     {% csrf_token %}
-                    <button class="button-secondary" type="submit">Annuler ma demande</button>
+                    <button type="submit">Confirmer la prise en charge</button>
                 </form>
-            </article>
-        {% else %}
-            <div class="empty-state">
-                <h3>Aucune réservation active</h3>
-                <p>Recherchez un départ disponible ou demandez une place dans la file d'attente.</p>
-                <div class="actions">
-                    <a class="primary-button" href="{% url 'demander_trajet' %}">Demander un trajet</a>
-                    <a class="action-button" href="{% url 'rechercher_trajets' %}">Voir les trajets publiés</a>
-                </div>
-            </div>
-        {% endif %}
-    </section>
-
-    {% if historique_demandes %}
-        <section class="dashboard-section" aria-labelledby="demandes-heading">
-            <div class="section-heading">
-                <div><span class="eyebrow">Demandes de trajet</span><h2 id="demandes-heading">Suivi des demandes</h2></div>
-            </div>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Ligne</th><th>Date souhaitée</th><th>Tranche</th><th>Statut</th></tr></thead>
-                    <tbody>
-                        {% for demande in historique_demandes %}
-                            <tr>
-                                <td>{{ demande.ligne.nom }}</td>
-                                <td>{{ demande.date_service|date:"d/m/Y" }}</td>
-                                <td>{% if demande.regle_horaire %}{{ demande.regle_horaire.heure_ouverture|time:"H:i" }}–{{ demande.regle_horaire.heure_fermeture|time:"H:i" }}{% else %}Sans préférence{% endif %}</td>
-                                <td><span class="badge">{{ demande.get_statut_display }}</span></td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </section>
+            {% endif %}
+            {% if not reservation_active.paiement.confirmation_passager %}
+                <form method="post" action="{% url 'confirmer_paiement' reservation_active.pk %}">
+                    {% csrf_token %}
+                    <button type="submit">Confirmer le paiement</button>
+                </form>
+            {% endif %}
+            <a href="{% url 'signaler_incident' reservation_active.pk %}">Signaler un incident</a>
+        </article>
+    {% else %}
+        <p>Vous n'avez aucune réservation active.</p>
     {% endif %}
-
-    <section class="dashboard-section" aria-labelledby="historique-heading">
-        <div class="section-heading">
-            <div><span class="eyebrow">Vos déplacements</span><h2 id="historique-heading">Historique</h2></div>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Trajet et parcours réservé</th><th>Date</th><th>Statut</th><th>Paiement</th><th>Action</th></tr></thead>
-                <tbody>
-                    {% for reservation in historique %}
-                        <tr>
-                            <td>
-                                {{ reservation.itineraire_snapshot.ligne|default:reservation.trajet.ligne.nom }}
-                                · {{ reservation.itineraire_snapshot.variante|default:reservation.trajet.variante.nom }}
-                                <br><small>{% for etape in reservation.itineraire_snapshot.etapes %}{% if not forloop.first %} → {% endif %}{{ etape }}{% empty %}Étapes non archivées{% endfor %}</small>
-                            </td>
-                            <td>{{ reservation.date_reservation|date:"d/m/Y" }}</td>
-                            <td><span class="badge">{{ reservation.get_statut_display }}</span></td>
-                            <td>{% if reservation.paiement.confirme_le %}Enregistré · {{ reservation.paiement.montant|floatformat:"-2" }} FCFA{% else %}Non enregistré{% endif %}</td>
-                            <td>{% if reservation.statut == "TERMINEE" and not reservation.avis %}<a href="{% url 'evaluer' reservation.id %}">Évaluer</a>{% elif reservation.avis %}Évalué{% else %}—{% endif %}</td>
-                        </tr>
-                    {% empty %}
-                        <tr><td colspan="5">Votre historique apparaîtra ici après votre premier trajet.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
+    {% if reservations_terminees %}
+        <h2>Trajets terminés</h2>
+        {% for reservation in reservations_terminees %}
+            <article class="card">
+                <p>{{ reservation.trajet.ligne.nom }} · {{ reservation.trajet.depart_prevu|date:"d/m/Y" }}</p>
+                <a href="{% url 'evaluer' reservation.pk %}">Évaluer</a>
+            </article>
+        {% endfor %}
+    {% endif %}
+    {% if not reservation_active %}
+        <article class="card">
+            <h2>Rechercher un trajet</h2>
+            <p>Consultez les trajets disponibles depuis la page de recherche.</p>
+            <a class="button" href="{% url 'rechercher_trajets' %}">Rechercher</a>
+        </article>
+    {% endif %}
 </section>
 {% endblock %}

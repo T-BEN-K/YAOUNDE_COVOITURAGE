@@ -1,2 +1,0 @@
-{% extends "base.html" %}{% block title %}Modifier un véhicule{% endblock %}
-{% block content %}<section class="container"><div class="form-card card"><h1>Modifier {{ vehicule.marque }} {{ vehicule.modele }}</h1><p>La catégorie est recalculée automatiquement et ne peut pas être choisie arbitrairement.</p><form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Enregistrer</button></form></div></section>{% endblock %}

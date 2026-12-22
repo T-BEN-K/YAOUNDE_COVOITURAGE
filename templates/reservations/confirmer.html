@@ -1,31 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Confirmer la réservation{% endblock %}
+{% block title %}Réserver{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="form-card card">
-        <span class="eyebrow">Dernière étape</span>
-        <h1>Vérifiez votre trajet</h1>
-        <p class="form-intro">Confirmez les informations et le prix avant de réserver votre place.</p>
-        <div class="trip-detail"><strong>Ligne</strong><span>{{ trajet.ligne.nom }} · {{ trajet.variante.nom }}</span></div>
-        <div class="trip-detail"><strong>Étapes</strong><span>{% for etape in trajet.variante.etapes_ordonnees %}{% if not forloop.first %} → {% endif %}{{ etape.nom }}{% empty %}À confirmer avec le conducteur{% endfor %}</span></div>
-        <div class="trip-detail"><strong>Vérification</strong><span>{{ trajet.variante.get_statut_verification_display }}</span></div>
-        <div class="trip-detail"><strong>Départ</strong><span>{{ trajet.depart_prevu|date:"l d F Y à H:i" }}</span></div>
-        <div class="trip-detail"><strong>Conducteur</strong><span>{{ trajet.conducteur.get_full_name|default:trajet.conducteur.username }}</span></div>
-        <div class="trip-detail"><strong>Véhicule</strong><span>{{ trajet.vehicule.marque }} {{ trajet.vehicule.modele }} · {{ trajet.vehicule.couleur }}</span></div>
-        <div class="trip-detail"><strong>Catégorie</strong><span>{{ trajet.vehicule.categorie.nom }}</span></div>
-        <div class="trip-price">
-            <span>Prix par passager</span>
-            <strong>{% if trajet.prix is not None %}{{ trajet.prix|floatformat:"-2" }} FCFA{% else %}Non configuré{% endif %}</strong>
-        </div>
-        {% if trajet.prix is not None %}
-            <form method="post">
-                {% csrf_token %}
-                <button type="submit">Accepter la catégorie et réserver</button>
-            </form>
-        {% else %}
-            <p class="errornote">La réservation n'est pas encore possible car le tarif de ce trajet n'est pas configuré.</p>
-            <a class="action-button" href="{% url 'rechercher_trajets' %}">Retour aux trajets</a>
-        {% endif %}
+<section class="narrow">
+    <div class="card">
+        <h1>Confirmer la réservation</h1>
+        <p>{{ trajet.ligne.nom }} · {{ trajet.get_sens_display }}</p>
+        <p>{{ trajet.depart_prevu|date:"d/m/Y H:i" }}</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Réserver automatiquement</button>
+        </form>
     </div>
 </section>
 {% endblock %}

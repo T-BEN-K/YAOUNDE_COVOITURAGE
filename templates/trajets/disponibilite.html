@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Déclarer une disponibilité{% endblock %}
+{% block content %}
+<section class="narrow">
+    <div class="card">
+        <h1>Déclarer une disponibilité</h1>
+        <p>Choisissez votre véhicule, la ligne et la date/heure prévue.</p>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">Enregistrer</button>
+        </form>
+    </div>
+</section>
+{% endblock %}

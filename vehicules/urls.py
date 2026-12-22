@@ -1,5 +1,7 @@
 from django.urls import path
-from .views import mes_vehicules, ajouter_vehicule, modifier_vehicule
+
+from .views import ajouter_vehicule, mes_vehicules, modifier_vehicule
+
 
 urlpatterns = [
     path("", mes_vehicules, name="mes_vehicules"),

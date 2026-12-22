@@ -1,17 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Créer un compte{% endblock %}
+{% block title %}Inscription{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="form-card card">
-        <span class="eyebrow">Rejoignez la communauté</span>
-        <h1>Créer mon compte</h1>
-        <p class="form-intro">Choisissez votre profil pour réserver ou proposer des trajets.</p>
+<section class="narrow">
+    <div class="card">
+        <h1>Créer un compte</h1>
         <form method="post">
             {% csrf_token %}
             {{ form.as_p }}
             <button type="submit">Créer mon compte</button>
         </form>
-        <p class="form-intro">Vous avez déjà un compte ? <a href="{% url 'connexion' %}">Se connecter</a></p>
     </div>
 </section>
 {% endblock %}

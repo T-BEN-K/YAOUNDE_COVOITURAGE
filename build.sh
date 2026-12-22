@@ -5,3 +5,4 @@ python -m pip install -r requirements.txt
 python manage.py collectstatic --no-input
 python manage.py migrate --noinput
 python manage.py ensure_admin
+python manage.py seed_base

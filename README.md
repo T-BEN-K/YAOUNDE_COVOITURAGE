@@ -1,26 +1,53 @@
 # Yaoundé Covoiturage
 
-Application Django de covoiturage pour les lignes périurbaines de Yaoundé. Django ORM utilise SQLite par défaut en local et PostgreSQL lorsque `DATABASE_URL` est défini. En production, `DATABASE_URL` est obligatoire.
+Application Django de covoiturage conçue pour être simple à lire, à expliquer et à maintenir.
 
-## Lancer l'application sur Windows
+## Modules
+
+- `utilisateurs` : compte personnalisé, rôles, inscription, connexion et profils.
+- `vehicules` : véhicules des conducteurs.
+- `trajets` : quatre lignes, douze variantes, étapes, disponibilités et trajets.
+- `reservations` : réservations, paiements, incidents et évaluations.
+- `gestion` : tableaux de bord public, passager, conducteur et administrateur.
+- `config` : paramètres globaux, routes principales et contrôle de santé.
+- `templates` : interfaces publiques et privées.
+- `static` : feuille de style responsive.
+
+## Données de départ
+
+La commande `python manage.py seed_base` crée:
+
+- les quatre lignes Leboudi, Nomayos, Soa et Mbankomo vers le Poste central;
+- les trois variantes de chaque ligne;
+- les étapes dans leur ordre;
+
+Les trois variantes de Leboudi utilisent les distances indiquées dans le sujet INF221.
+Les parcours des autres lignes restent marqués « à vérifier sur le terrain » et ne sont pas présentés comme des données cartographiques certifiées.
+
+## Direction aller/retour
+
+Chaque `Trajet` possède un champ `sens` (`ALLER` ou `RETOUR`). Les variantes restent les parcours de référence; l’interface inverse l’ordre des étapes pour un trajet retour.
+
+## Règles importantes
+
+- Un passager ne peut avoir qu’une réservation active.
+- Les places sont attribuées dans l’ordre d’arrivée.
+- Un conducteur ne peut publier qu’avec son propre véhicule.
+- Un administrateur ne peut pas suspendre son propre compte.
+- Le dernier administrateur actif ne peut pas être suspendu.
+- Le paiement nécessite deux confirmations, mais ne bloque jamais la fin du trajet.
+- Le compte administrateur est créé uniquement lorsqu'il n'existe pas; un mot de passe existant n'est jamais écrasé.
+
+## Lancer localement
 
 ```powershell
-.\venv\Scripts\Activate.ps1
-$env:DJANGO_ENV = "development"
-$env:DJANGO_DEBUG = "True"
+python -m pip install -r requirements.txt
 python manage.py migrate
+python manage.py seed_base
 python manage.py runserver
 ```
 
-Le site est servi sur `http://127.0.0.1:8000/`. Pour créer un compte d'administration Django, exécuter `python manage.py createsuperuser`. L'administration métier est accessible dans le site, sous `/gestion-admin/`.
-
-Pour créer le compte administrateur local `TBK`, renseigner `DJANGO_ADMIN_PASSWORD` dans `.env` avec un mot de passe unique d'au moins 14 caractères, puis exécuter `python manage.py ensure_admin`. Le même compte permet de se connecter au site et à l'administration Django (`/admin/`); Django stocke un hash du mot de passe, pas sa valeur en clair. Ne mettez jamais le mot de passe dans le dépôt, `.env.example` ou `render.yaml`.
-
-Pour un redéploiement avec compte administrateur, définir dans Render les variables `DJANGO_ADMIN_USERNAME`, `DJANGO_ADMIN_PASSWORD` et `DJANGO_ADMIN_EMAIL`, puis utiliser `ensure_admin` au build. Ces variables ne sont jamais écrites dans le dépôt. Si un mot de passe temporaire est utilisé, il doit être changé depuis `/admin/password_change/` après la première connexion.
-
-Copier `.env.example` vers `.env` pour conserver les valeurs locales à renseigner. Django charge automatiquement ce fichier ignoré par Git. Ne jamais enregistrer le vrai mot de passe ou la clé secrète dans `.env.example`, dans le dépôt ou dans `render.yaml`. Pour PostgreSQL local, définir `DATABASE_URL`; sans cette variable, le projet continue d'utiliser SQLite.
-
-## Vérifications
+## Vérifier
 
 ```powershell
 python manage.py check
@@ -28,33 +55,17 @@ python manage.py makemigrations --check
 python manage.py test
 ```
 
-La commande `python manage.py cloturer_trajets` expire également les demandes de trajets dépassées. Pour l'exécuter périodiquement, la planifier dans le Planificateur de tâches Windows ou cron.
+## Réinitialiser une base PostgreSQL existante
 
-## Déploiement
+La réinitialisation n’est jamais automatique. Elle doit être lancée explicitement
+dans l’environnement PostgreSQL après la mise à jour du code:
 
-La configuration Render est préparée dans `render.yaml` et `build.sh`. Suivre [le guide PostgreSQL, Neon et Render](docs/CONFIGURATION_POSTGRESQL.md). Aucun service ni compte n'a été créé et aucun secret n'est stocké dans le dépôt. Render Free ne fournit pas de tâche cron gratuite; le nettoyage périodique doit être lancé manuellement, planifié sur une machine disponible, ou exécuté par un service de tâches payant.
+```powershell
+$env:DJANGO_RESET_DATABASE="YES"
+python manage.py reset_database --confirm
+Remove-Item Env:DJANGO_RESET_DATABASE
+```
 
-## Parcours et règles métier
-
-- Les huit lignes directionnelles couvrent Leboudi, Nomayos, Soa et Mbankomo. Le passager choisit une ligne avant de consulter ses variantes et leurs étapes ordonnées. Les parcours hérités sans source ont été conservés mais désactivés lorsqu'ils n'étaient pas étayés; consulter le [rapport des itinéraires initiaux](docs/ITINERAIRES_INITIAUX.md).
-- L'ordre et les distances d'étape appartiennent à chaque variante; les réservations conservent un instantané de leur itinéraire afin que les modifications administratives ne changent pas leur historique.
-- Les horaires hebdomadaires, les durées, les tarifs et les intervalles sont administrables. Une déclaration de trajet respecte le délai minimal configuré de 90 minutes.
-- Valeurs indicatives préremplies : 120 minutes pour Leboudi, 90 minutes pour les autres lignes, 15 minutes d'embarquement et, par passager, 1 000 FCFA (ECO), 1 500 FCFA (CONFORT), 2 000 FCFA (CONFORT PLUS) ou 2 500 FCFA (PRESTIGE). Les tarifs sont modifiables par l'administration, mais les seuils ECO 4–6, CONFORT 7–10, CONFORT PLUS 11–13 et PRESTIGE 14–16 sont fixes.
-- Un passager peut réserver un trajet publié ou demander une place pour une ligne et une date, avec une tranche horaire facultative. Sans préférence, l'attribution suit les départs du plus tôt au plus tard; les passagers restent servis FIFO et l'annulation libère la place pour la demande suivante.
-- L'administration suit les disponibilités et demandes en attente dans « Files de véhicules »; la page se rafraîchit toutes les 15 secondes.
-- La capacité maximale d'un véhicule est strictement limitée à cinq passagers.
-- Les nouvelles lignes reçoivent automatiquement leurs horaires et tarifs de base; les tarifs personnalisés existants ne sont pas remplacés.
-- La limitation des tentatives de connexion utilise le cache Django. Le cache mémoire local convient au développement sur un seul processus; une installation multi-processus doit configurer un backend de cache partagé.
-
-## Documents du projet
-
-- [Schéma relationnel](docs/SCHEMA_RELATIONNEL_YAOUNDE_COVOITURAGE.pdf)
-- [Architecture technique](docs/ARCHITECTURE_TECHNIQUE.pdf)
-- [Cahier des charges](docs/CAHIER_DES_CHARGES_YAOUNDE_COVOITURAGE.pdf)
-- [Configuration PostgreSQL ultérieure](docs/CONFIGURATION_POSTGRESQL.md)
-- [Correspondance UML et architecture](docs/PRESENTATION_TECHNIQUE.md)
-- [Itinéraires initiaux, sources et limites de vérification](docs/ITINERAIRES_INITIAUX.md)
-
-Les dépendances Python déclarées sont dans `requirements.txt`; `.python-version` sélectionne Python 3.14.10 pour Render. Les photos de profil et de véhicule ne sont pas téléversables en production tant qu'un stockage média externe persistant n'est pas configuré; les fichiers médias ne doivent pas être conservés sur le disque éphémère Render.
-
-La base PostgreSQL locale ou Neon doit être créée séparément; le transfert des données SQLite et la connexion de GitHub/Render restent des opérations manuelles décrites dans le guide.
+Cette commande supprime le schéma `public`, applique toutes les migrations,
+recrée les quatre lignes et les douze variantes, puis vérifie le compte
+administrateur à partir des variables `DJANGO_ADMIN_*`.

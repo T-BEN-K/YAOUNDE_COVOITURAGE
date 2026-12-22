@@ -1,7 +1,10 @@
 from django.urls import path
-from .views import rechercher, publier
+
+from .views import declarer_disponibilite, publier_trajet, rechercher_trajets
+
 
 urlpatterns = [
-    path("", rechercher, name="rechercher_trajets"),
-    path("publier/", publier, name="publier_trajet"),
+    path("", rechercher_trajets, name="rechercher_trajets"),
+    path("publier/", publier_trajet, name="publier_trajet"),
+    path("disponibilite/", declarer_disponibilite, name="declarer_disponibilite"),
 ]

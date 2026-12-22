@@ -1,11 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Mon profil{% endblock %}
 {% block content %}
-<section class="container">
-    <div class="form-card card">
-        <span class="eyebrow">Mes informations</span>
+<section class="narrow">
+    <div class="card">
         <h1>Mon profil</h1>
-        <p class="form-intro">Gardez vos coordonnées à jour pour faciliter l'organisation de vos trajets.</p>
         <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {{ form.as_p }}
@@ -13,7 +11,7 @@
                 <h2>Informations conducteur</h2>
                 {{ conducteur_form.as_p }}
             {% endif %}
-            <button type="submit">Enregistrer mes informations</button>
+            <button type="submit">Enregistrer</button>
         </form>
     </div>
 </section>

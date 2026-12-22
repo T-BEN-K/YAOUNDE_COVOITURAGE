@@ -6,7 +6,7 @@ services:
     buildCommand: bash build.sh
     startCommand: bash start.sh
     healthCheckPath: /health/
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.10
