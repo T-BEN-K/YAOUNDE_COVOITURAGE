@@ -3,6 +3,65 @@
 from django.db import migrations
 
 
+def supprimer_schema_inutile(apps, schema_editor):
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        tables = set(connection.introspection.table_names(cursor))
+
+        for model_name, field_names in (
+            ("Vehicule", ("categorie", "confort", "espace_interieur", "etat_general", "proprete")),
+            ("CritereCategorie", ("categorie",)),
+        ):
+            model = apps.get_model("vehicules", model_name)
+            table = model._meta.db_table
+            if table not in tables:
+                continue
+            columns = {
+                column.name
+                for column in connection.introspection.get_table_description(
+                    cursor,
+                    table,
+                )
+            }
+            for field_name in field_names:
+                field = model._meta.get_field(field_name)
+                if field.column in columns:
+                    if connection.vendor == "sqlite":
+                        cursor.execute(
+                            f"PRAGMA index_list({schema_editor.quote_name(table)})"
+                        )
+                        indexes = cursor.fetchall()
+                        for index in indexes:
+                            index_name = index[1]
+                            cursor.execute(
+                                "SELECT sql FROM sqlite_master "
+                                "WHERE type='index' AND name=%s",
+                                [index_name],
+                            )
+                            index_sql = cursor.fetchone()
+                            if (
+                                index_sql
+                                and index_sql[0]
+                                and field.column in index_sql[0]
+                            ):
+                                cursor.execute(
+                                    f"DROP INDEX IF EXISTS "
+                                    f"{schema_editor.quote_name(index_name)}"
+                                )
+                        cursor.execute(
+                            f"ALTER TABLE {schema_editor.quote_name(table)} "
+                            f"DROP COLUMN {schema_editor.quote_name(field.column)}"
+                        )
+                    else:
+                        schema_editor.remove_field(model, field)
+
+        for table in ("vehicules_categorie", "vehicules_criterecategorie"):
+            if table in tables:
+                cursor.execute(
+                    f"DROP TABLE IF EXISTS {schema_editor.quote_name(table)}"
+                )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -11,30 +70,39 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.DeleteModel(
-            name='CritereCategorie',
+        migrations.RunPython(
+            supprimer_schema_inutile,
+            migrations.RunPython.noop,
         ),
-        migrations.RemoveField(
-            model_name='vehicule',
-            name='categorie',
-        ),
-        migrations.RemoveField(
-            model_name='vehicule',
-            name='confort',
-        ),
-        migrations.RemoveField(
-            model_name='vehicule',
-            name='espace_interieur',
-        ),
-        migrations.RemoveField(
-            model_name='vehicule',
-            name='etat_general',
-        ),
-        migrations.RemoveField(
-            model_name='vehicule',
-            name='proprete',
-        ),
-        migrations.DeleteModel(
-            name='Categorie',
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=[
+                migrations.DeleteModel(
+                    name='CritereCategorie',
+                ),
+                migrations.RemoveField(
+                    model_name='vehicule',
+                    name='categorie',
+                ),
+                migrations.RemoveField(
+                    model_name='vehicule',
+                    name='confort',
+                ),
+                migrations.RemoveField(
+                    model_name='vehicule',
+                    name='espace_interieur',
+                ),
+                migrations.RemoveField(
+                    model_name='vehicule',
+                    name='etat_general',
+                ),
+                migrations.RemoveField(
+                    model_name='vehicule',
+                    name='proprete',
+                ),
+                migrations.DeleteModel(
+                    name='Categorie',
+                ),
+            ],
         ),
     ]

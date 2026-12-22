@@ -3,6 +3,18 @@
 from django.db import migrations
 
 
+def supprimer_tables_si_presentes(apps, schema_editor):
+    with schema_editor.connection.cursor() as cursor:
+        tables = set(
+            schema_editor.connection.introspection.table_names(cursor)
+        )
+        for table in ("gestion_annonce", "gestion_parametresysteme"):
+            if table in tables:
+                cursor.execute(
+                    f"DROP TABLE IF EXISTS {schema_editor.quote_name(table)}"
+                )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -10,10 +22,20 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.DeleteModel(
-            name='Annonce',
-        ),
-        migrations.DeleteModel(
-            name='ParametreSysteme',
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(
+                    supprimer_tables_si_presentes,
+                    migrations.RunPython.noop,
+                ),
+            ],
+            state_operations=[
+                migrations.DeleteModel(
+                    name='Annonce',
+                ),
+                migrations.DeleteModel(
+                    name='ParametreSysteme',
+                ),
+            ],
         ),
     ]

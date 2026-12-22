@@ -6,6 +6,54 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+def migrer_schema_legacy(apps, schema_editor):
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        tables = set(connection.introspection.table_names(cursor))
+        old_table = "utilisateurs_utilisateur"
+        new_table = "utilisateurs_personne"
+
+        if old_table in tables and new_table not in tables:
+            cursor.execute(
+                f"ALTER TABLE {schema_editor.quote_name(old_table)} "
+                f"RENAME TO {schema_editor.quote_name(new_table)}"
+            )
+
+        for table in ("utilisateurs_conducteur", "utilisateurs_passager"):
+            columns = {
+                column.name
+                for column in connection.introspection.get_table_description(
+                    cursor,
+                    table,
+                )
+            }
+            if "utilisateur_id" in columns and "personne_ptr_id" not in columns:
+                cursor.execute(
+                    f"ALTER TABLE {schema_editor.quote_name(table)} "
+                    f"RENAME COLUMN {schema_editor.quote_name('utilisateur_id')} "
+                    f"TO {schema_editor.quote_name('personne_ptr_id')}"
+                )
+
+
+def ajouter_adresse_si_absente(apps, schema_editor):
+    connection = schema_editor.connection
+    table = "utilisateurs_personne"
+    with connection.cursor() as cursor:
+        columns = {
+            column.name
+            for column in connection.introspection.get_table_description(
+                cursor,
+                table,
+            )
+        }
+        if "adresse" not in columns:
+            cursor.execute(
+                f"ALTER TABLE {schema_editor.quote_name(table)} "
+                f"ADD COLUMN {schema_editor.quote_name('adresse')} "
+                "varchar(255) NOT NULL DEFAULT ''"
+            )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -13,6 +61,7 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(migrer_schema_legacy, migrations.RunPython.noop),
         migrations.AlterModelOptions(
             name='conducteur',
             options={'verbose_name': 'user', 'verbose_name_plural': 'users'},
@@ -41,10 +90,20 @@ class Migration(migrations.Migration):
             model_name='passager',
             name='adresse',
         ),
-        migrations.AddField(
-            model_name='personne',
-            name='adresse',
-            field=models.CharField(blank=True, max_length=255),
+        migrations.SeparateDatabaseAndState(
+            database_operations=[
+                migrations.RunPython(
+                    ajouter_adresse_si_absente,
+                    migrations.RunPython.noop,
+                ),
+            ],
+            state_operations=[
+                migrations.AddField(
+                    model_name='personne',
+                    name='adresse',
+                    field=models.CharField(blank=True, max_length=255),
+                ),
+            ],
         ),
         migrations.AlterField(
             model_name='conducteur',
