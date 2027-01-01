@@ -3,33 +3,121 @@
 import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
+from django.db.models import Count
 
 from config.migration_helpers import assurer_schema_existant
 
 
 def reparer_schema_legacy(apps, schema_editor):
+    champs_par_modele = {
+        "Disponibilite": ("conducteur", "vehicule", "ligne"),
+        "Etape": ("ligne",),
+        "RegleHoraire": ("ligne",),
+        "Tarif": ("categorie", "ligne"),
+        "Trajet": ("conducteur", "ligne", "vehicule", "variante"),
+        "Variante": ("ligne", "etapes"),
+        "VarianteEtape": ("etape", "variante"),
+    }
+    modeles_contraintes = (
+        "Disponibilite",
+        "Etape",
+        "RegleHoraire",
+        "Tarif",
+        "Variante",
+        "VarianteEtape",
+    )
     assurer_schema_existant(
         apps,
         schema_editor,
         "trajets",
-        {
-            "Disponibilite": ("conducteur", "vehicule", "ligne"),
-            "Etape": ("ligne",),
-            "RegleHoraire": ("ligne",),
-            "Tarif": ("categorie", "ligne"),
-            "Trajet": ("conducteur", "ligne", "vehicule", "variante"),
-            "Variante": ("ligne", "etapes"),
-            "VarianteEtape": ("etape", "variante"),
-        },
-        modeles_contraintes=(
-            "Disponibilite",
-            "Etape",
-            "RegleHoraire",
-            "Tarif",
-            "Variante",
-            "VarianteEtape",
-        ),
+        champs_par_modele,
+        appliquer_contraintes=False,
     )
+    consolider_etapes_dupliquees(apps, schema_editor)
+    assurer_schema_existant(
+        apps,
+        schema_editor,
+        "trajets",
+        {},
+        modeles_contraintes=modeles_contraintes,
+    )
+
+
+def consolider_etapes_dupliquees(apps, schema_editor):
+    Etape = apps.get_model("trajets", "Etape")
+    VarianteEtape = apps.get_model("trajets", "VarianteEtape")
+    db_alias = schema_editor.connection.alias
+
+    doublons = list(
+        Etape.objects.using(db_alias)
+        .values("ligne_id", "nom")
+        .annotate(nombre=Count("pk"))
+        .filter(nombre__gt=1)
+        .order_by("ligne_id", "nom")
+    )
+    for doublon in doublons:
+        etape_ids = list(
+            Etape.objects.using(db_alias)
+            .filter(
+                ligne_id=doublon["ligne_id"],
+                nom=doublon["nom"],
+            )
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        if len(etape_ids) < 2:
+            continue
+
+        etape_principale_id = etape_ids[0]
+        variantes_principales = set(
+            VarianteEtape.objects.using(db_alias)
+            .filter(etape_id=etape_principale_id)
+            .values_list("variante_id", flat=True)
+        )
+
+        for etape_id in etape_ids[1:]:
+            variantes_doublon = set(
+                VarianteEtape.objects.using(db_alias)
+                .filter(etape_id=etape_id)
+                .values_list("variante_id", flat=True)
+            )
+            variantes_en_conflit = variantes_principales & variantes_doublon
+            variantes_a_fusionner = variantes_doublon - variantes_en_conflit
+
+            if variantes_a_fusionner:
+                VarianteEtape.objects.using(db_alias).filter(
+                    etape_id=etape_id,
+                    variante_id__in=variantes_a_fusionner,
+                ).update(etape_id=etape_principale_id)
+                variantes_principales.update(variantes_a_fusionner)
+
+            if variantes_en_conflit:
+                _renommer_etape_legacy(
+                    Etape,
+                    db_alias,
+                    doublon["ligne_id"],
+                    doublon["nom"],
+                    etape_id,
+                )
+            else:
+                Etape.objects.using(db_alias).filter(pk=etape_id).delete()
+
+
+def _renommer_etape_legacy(Etape, db_alias, ligne_id, nom, etape_id):
+    suffixe = f" (étape {etape_id})"
+    longueur_max = Etape._meta.get_field("nom").max_length
+    nom_base = f"{nom[: longueur_max - len(suffixe)]}{suffixe}"
+    nouveau_nom = nom_base
+    numero = 2
+    while Etape.objects.using(db_alias).filter(
+        ligne_id=ligne_id,
+        nom=nouveau_nom,
+    ).exclude(pk=etape_id).exists():
+        autre_suffixe = f" (étape {etape_id}-{numero})"
+        nouveau_nom = f"{nom[: longueur_max - len(autre_suffixe)]}{autre_suffixe}"
+        numero += 1
+    Etape.objects.using(db_alias).filter(pk=etape_id).update(nom=nouveau_nom)
+
 
 class Migration(migrations.Migration):
 

@@ -8,6 +8,7 @@ def assurer_schema_existant(
     champs_par_modele,
     modeles_contraintes=(),
     modeles_a_creer=(),
+    appliquer_contraintes=True,
 ):
     connection = schema_editor.connection
     noms_tables = set(connection.introspection.table_names())
@@ -36,6 +37,9 @@ def assurer_schema_existant(
                 raise RuntimeError(
                     f"Impossible d’ajouter {table}.{champ.column}."
                 ) from exc
+
+    if not appliquer_contraintes:
+        return
 
     for nom_modele in noms_modeles:
         modele = apps.get_model(app_label, nom_modele)

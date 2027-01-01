@@ -1,6 +1,9 @@
+import importlib
 from datetime import timedelta
 
-from django.test import TestCase
+from django.db import connection, models
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -9,6 +12,104 @@ from vehicules.models import Vehicule
 from .forms import TrajetForm
 from .models import Etape, Ligne, Trajet, Variante, VarianteEtape
 from .services import etapes_du_trajet
+
+
+class ConsolidationEtapesLegacyTest(TransactionTestCase):
+    def test_fusionne_les_doublons_sans_perdre_les_etapes_de_variantes(self):
+        ligne = Ligne.objects.create(
+            nom="Ligne migration legacy",
+            origine="Origine",
+            destination="Destination",
+        )
+        variante_1 = Variante.objects.create(ligne=ligne, nom="Variante 1")
+        variante_2 = Variante.objects.create(ligne=ligne, nom="Variante 2")
+        etape_principale = Etape.objects.create(ligne=ligne, nom="Poste centrale")
+
+        with connection.cursor() as cursor:
+            contraintes = connection.introspection.get_constraints(
+                cursor,
+                Etape._meta.db_table,
+            )
+        nom_contrainte = next(
+            nom
+            for nom, contrainte in contraintes.items()
+            if contrainte.get("unique")
+            and set(contrainte.get("columns") or ()) == {"ligne_id", "nom"}
+        )
+        unicite = models.UniqueConstraint(
+            fields=("ligne", "nom"),
+            name=nom_contrainte,
+        )
+        if connection.vendor == "sqlite":
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    f"DROP INDEX {connection.ops.quote_name(nom_contrainte)}"
+                )
+        else:
+            with connection.schema_editor() as schema_editor:
+                schema_editor.remove_constraint(Etape, unicite)
+
+        etape_doublon = None
+        try:
+            etape_doublon = Etape.objects.create(
+                ligne=ligne,
+                nom="Poste centrale",
+            )
+            VarianteEtape.objects.create(
+                variante=variante_1,
+                etape=etape_principale,
+                ordre=1,
+            )
+            VarianteEtape.objects.create(
+                variante=variante_1,
+                etape=etape_doublon,
+                ordre=2,
+            )
+            VarianteEtape.objects.create(
+                variante=variante_2,
+                etape=etape_doublon,
+                ordre=1,
+            )
+
+            migration = importlib.import_module("trajets.migrations.0002_initial")
+            migration_apps = MigrationExecutor(connection).loader.project_state(
+                [("trajets", "0002_initial")],
+            ).apps
+            with connection.schema_editor() as schema_editor:
+                migration.reparer_schema_legacy(migration_apps, schema_editor)
+
+            etape_doublon.refresh_from_db()
+            self.assertNotEqual(etape_doublon.nom, etape_principale.nom)
+            self.assertEqual(
+                VarianteEtape.objects.get(variante=variante_2).etape_id,
+                etape_principale.pk,
+            )
+            self.assertEqual(
+                VarianteEtape.objects.filter(variante=variante_1).count(),
+                2,
+            )
+        finally:
+            VarianteEtape.objects.filter(variante__ligne=ligne).delete()
+            Etape.objects.filter(ligne=ligne).delete()
+            Variante.objects.filter(ligne=ligne).delete()
+            ligne.delete()
+            with connection.cursor() as cursor:
+                contraintes = connection.introspection.get_constraints(
+                    cursor,
+                    Etape._meta.db_table,
+                )
+            if nom_contrainte not in contraintes:
+                if connection.vendor == "sqlite":
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            f"CREATE UNIQUE INDEX "
+                            f"{connection.ops.quote_name(nom_contrainte)} "
+                            f"ON {connection.ops.quote_name(Etape._meta.db_table)} "
+                            f"(ligne_id, nom)"
+                        )
+                else:
+                    with connection.schema_editor() as schema_editor:
+                        schema_editor.add_constraint(Etape, unicite)
 
 
 class SensTrajetTest(TestCase):
