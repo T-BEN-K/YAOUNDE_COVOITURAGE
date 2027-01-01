@@ -2,6 +2,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.db import OperationalError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -66,6 +67,17 @@ class PageAccessTest(TestCase):
             with self.subTest(url_name=url_name):
                 response = self.client.get(reverse(url_name))
                 self.assertEqual(response.status_code, 200)
+
+    def test_controle_sante_signale_une_base_indisponible(self):
+        with self.assertLogs("config.health", level="ERROR"):
+            with patch(
+                "config.health.connection.cursor",
+                side_effect=OperationalError("database unavailable"),
+            ):
+                response = self.client.get(reverse("health_check"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
 
     def test_pages_privees_redirigent_ver_les_connexion(self):
         urls = (

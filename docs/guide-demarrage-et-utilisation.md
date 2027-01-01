@@ -77,9 +77,11 @@ trajets, réservations ou incidents sont déjà associés au compte.
    Gunicorn. L’application utilise SQLite par défaut en développement et
    PostgreSQL si `DATABASE_URL` est défini.
 
-Le point `GET /health/` renvoie `{"status": "ok"}`. Il vérifie que le point
-HTTP de santé répond; il ne remplace pas un essai de connexion, une vérification
-de base de données ou un test de chaque espace utilisateur.
+Le point `GET /health/` vérifie la connexion à la base avec une requête simple.
+Il renvoie `{"status": "ok"}` si elle répond, sinon HTTP 503 avec
+`{"status": "unavailable"}`. Il ne valide pas les données propres à chaque
+espace. Les erreurs des vues et du contrôle de santé sont consignées dans les
+journaux du service pour faciliter leur diagnostic.
 
 ## 3. Lancer en local sous Windows
 
