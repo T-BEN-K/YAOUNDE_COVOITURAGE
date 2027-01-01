@@ -33,7 +33,8 @@ Chaque `Trajet` possède un champ `sens` (`ALLER` ou `RETOUR`). Les variantes re
 - Un passager ne peut avoir qu’une réservation active.
 - Les places sont attribuées dans l’ordre d’arrivée.
 - Un conducteur ne peut publier qu’avec son propre véhicule.
-- La gestion intégrée des utilisateurs ne permet pas de suspendre ou réactiver un compte.
+- L’administrateur peut modifier ou suspendre les autres comptes, mais gère son propre compte depuis Profil.
+- Un rôle ne peut pas être modifié après la création de données métier liées au compte.
 - Le paiement nécessite deux confirmations, mais ne bloque jamais la fin du trajet.
 - Le compte administrateur est créé uniquement lorsqu'il n'existe pas; un mot de passe existant n'est jamais écrasé.
 
@@ -45,6 +46,9 @@ python manage.py migrate
 python manage.py seed_base
 python manage.py runserver
 ```
+
+Le guide d’utilisation et d’exécution, avec les procédures locales et Render, est disponible dans
+[docs/guide-demarrage-et-utilisation.pdf](docs/guide-demarrage-et-utilisation.pdf).
 
 ## Vérifier
 

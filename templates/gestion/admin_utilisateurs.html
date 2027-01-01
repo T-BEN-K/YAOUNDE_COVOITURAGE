@@ -6,7 +6,7 @@
         <div>
             <span class="eyebrow">Administration</span>
             <h1>Utilisateurs</h1>
-            <p>Consultez les comptes et modifiez leurs informations ou leur rôle.</p>
+            <p>Modifiez les autres comptes et gérez leur accès à la plateforme.</p>
         </div>
         <a class="button button-secondary" href="{% url 'admin_dashboard' %}">Retour à l’administration</a>
     </div>
@@ -22,16 +22,34 @@
             {% for compte in utilisateurs %}
                 <div class="list-row">
                     <div>
-                        <strong>{{ compte.username }}</strong>
+                        <strong>
+                            {{ compte.username }}
+                            {% if compte.pk == request.user.pk %}<span class="account-self">(vous)</span>{% endif %}
+                        </strong>
                         <span>{{ compte.get_role_display }}</span>
                     </div>
                     <div class="user-actions">
                         {% if compte.is_active %}
                             <span class="status-badge status-active">Actif</span>
                         {% else %}
-                            <span class="status-badge status-inactive">Inactif</span>
+                            <span class="status-badge status-inactive">Suspendu</span>
                         {% endif %}
-                        <a class="button button-small button-secondary" href="{% url 'admin_utilisateurs' %}?utilisateur_id={{ compte.pk }}&page={{ utilisateurs.number }}">Modifier</a>
+                        {% if compte.pk == request.user.pk %}
+                            <span class="admin-meta">Votre compte se modifie depuis Profil.</span>
+                        {% else %}
+                            <a class="button button-small button-secondary" href="{% url 'admin_utilisateurs' %}?utilisateur_id={{ compte.pk }}&page={{ utilisateurs.number }}">Modifier</a>
+                            <form method="post" onsubmit="return confirm('{% if compte.is_active %}Confirmer la suspension de ce compte ? Il ne pourra plus se connecter.{% else %}Réactiver ce compte ?{% endif %}');">
+                                {% csrf_token %}
+                                <input type="hidden" name="utilisateur_id" value="{{ compte.pk }}">
+                                <input type="hidden" name="action" value="{% if compte.is_active %}suspendre{% else %}reactiver{% endif %}">
+                                <button
+                                    class="button button-small {% if compte.is_active %}button-danger{% else %}button-secondary{% endif %}"
+                                    type="submit"
+                                >
+                                    {% if compte.is_active %}Suspendre{% else %}Réactiver{% endif %}
+                                </button>
+                            </form>
+                        {% endif %}
                     </div>
                 </div>
             {% empty %}

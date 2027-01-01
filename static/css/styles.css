@@ -38,7 +38,14 @@ body {
     flex-direction: column;
     min-height: 100vh;
     margin: 0;
-    background: var(--background);
+    background-color: var(--background);
+    background-image:
+        linear-gradient(118deg, rgba(247, 250, 247, .58), rgba(239, 246, 241, .68)),
+        url("../images/yaounde-panorama.svg");
+    background-position: center, center;
+    background-repeat: no-repeat;
+    background-size: cover, cover;
+    background-attachment: fixed, fixed;
     color: var(--text);
     font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
     font-size: 1rem;
@@ -422,6 +429,16 @@ button:active {
     color: var(--primary-dark);
 }
 
+.button-danger {
+    background: var(--danger);
+    color: #fff;
+}
+
+.button-danger:hover {
+    background: #7e211a;
+    color: #fff;
+}
+
 .button-small {
     min-height: 2.35rem;
     padding: .48rem .75rem;
@@ -622,6 +639,12 @@ form button:not(.link-button) {
     justify-content: flex-end;
 }
 
+.account-self {
+    color: var(--muted);
+    font-size: .82rem;
+    font-weight: 600;
+}
+
 .admin-incident-heading,
 .card-heading {
     display: flex;
@@ -787,6 +810,11 @@ form button:not(.link-button) {
 }
 
 @media (max-width: 760px) {
+    body {
+        background-attachment: scroll, scroll;
+        background-position: center, 58% center;
+    }
+
     .site-header {
         position: relative;
         align-items: flex-start;

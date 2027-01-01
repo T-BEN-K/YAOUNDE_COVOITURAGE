@@ -2,7 +2,7 @@ import os
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from gestion.forms import AdminUtilisateurForm
@@ -22,7 +22,7 @@ class AdministrationUtilisateurTest(TestCase):
             is_superuser=True,
         )
 
-    def test_interface_admin_ne_propose_plus_la_suspension_des_comptes(self):
+    def test_admin_peut_modifier_suspendre_et_reactiver_un_autre_compte(self):
         cible = Personne.objects.create_user(
             username="compte-actif",
             password="Mot-de-passe-123!",
@@ -30,23 +30,103 @@ class AdministrationUtilisateurTest(TestCase):
         )
         self.client.force_login(self.admin)
         reponse_liste = self.client.get(reverse("admin_utilisateurs"))
-        self.assertNotContains(reponse_liste, "Suspendre")
-        self.assertNotContains(reponse_liste, "Réactiver")
+        self.assertContains(reponse_liste, "Suspendre")
 
-        self.client.post(
+        response = self.client.post(
+            reverse("admin_utilisateurs"),
+            {
+                "utilisateur_id": cible.pk,
+                "first_name": "Compte",
+                "last_name": "Modifié",
+                "email": "compte@example.com",
+                "telephone": "690000001",
+                "role": cible.role,
+            },
+        )
+        self.assertRedirects(response, reverse("admin_utilisateurs"))
+        cible.refresh_from_db()
+        self.assertEqual(cible.first_name, "Compte")
+        self.assertEqual(cible.email, "compte@example.com")
+
+        response = self.client.post(
             reverse("admin_utilisateurs"),
             {
                 "action": "suspendre",
                 "utilisateur_id": cible.pk,
-                "first_name": cible.first_name,
-                "last_name": cible.last_name,
-                "email": cible.email,
-                "telephone": cible.telephone or "",
-                "role": cible.role,
             },
         )
+        self.assertRedirects(response, reverse("admin_utilisateurs"))
+        cible.refresh_from_db()
+        self.assertFalse(cible.is_active)
+
+        response = self.client.post(
+            reverse("admin_utilisateurs"),
+            {"action": "reactiver", "utilisateur_id": cible.pk},
+        )
+        self.assertRedirects(response, reverse("admin_utilisateurs"))
         cible.refresh_from_db()
         self.assertTrue(cible.is_active)
+
+    def test_admin_ne_peut_pas_modifier_ou_suspendre_son_propre_compte_ici(self):
+        self.client.force_login(self.admin)
+        reponse_liste = self.client.get(reverse("admin_utilisateurs"))
+        self.assertContains(reponse_liste, "Votre compte se modifie depuis Profil.")
+        self.assertNotContains(reponse_liste, "Suspendre")
+        self.assertNotContains(reponse_liste, "Réactiver")
+        self.assertNotContains(reponse_liste, "Modifier</a>")
+        self.assertNotContains(
+            reponse_liste,
+            f'?utilisateur_id={self.admin.pk}&amp;page=',
+        )
+        self.assertRedirects(
+            self.client.get(
+                reverse("admin_utilisateurs"),
+                {"utilisateur_id": self.admin.pk},
+            ),
+            reverse("profil"),
+        )
+
+        response = self.client.post(
+            reverse("admin_utilisateurs"),
+            {
+                "utilisateur_id": self.admin.pk,
+                "action": "suspendre",
+                "first_name": "Modification interdite",
+                "role": Personne.Role.PASSAGER,
+            },
+        )
+        self.assertRedirects(response, reverse("profil"))
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+        self.assertEqual(self.admin.role, Personne.Role.ADMINISTRATEUR)
+        self.assertNotEqual(self.admin.first_name, "Modification interdite")
+
+    def test_suspension_bloque_les_sessions_et_la_connexion(self):
+        cible = Personne.objects.create_user(
+            username="compte-a-suspendre",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        self.client.force_login(self.admin)
+        client_cible = Client()
+        client_cible.force_login(cible)
+
+        self.client.post(
+            reverse("admin_utilisateurs"),
+            {"action": "suspendre", "utilisateur_id": cible.pk},
+        )
+
+        response = client_cible.get(reverse("profil"))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response.url.startswith(reverse("connexion")))
+
+        client_nouveau = Client()
+        response = client_nouveau.post(
+            reverse("connexion"),
+            {"username": cible.username, "password": "Mot-de-passe-123!"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(client_nouveau.session.get("_auth_user_id"))
 
     def test_formulaire_admin_ne_modifie_pas_is_active(self):
         self.assertNotIn("is_active", AdminUtilisateurForm().fields)
@@ -94,6 +174,60 @@ class ConnexionFormTest(TestCase):
         self.assertEqual(ConnexionForm().fields["password"].label, "Mot de passe")
         self.assertContains(response, "Mot de passe")
         self.assertNotContains(response, "Password")
+
+    def test_connexion_et_redirection_sont_fonctionnelles_pour_chaque_role(self):
+        utilisateurs = (
+            (
+                Personne.objects.create_user(
+                    username="connexion-passager",
+                    password="Mot-de-passe-123!",
+                    role=Personne.Role.PASSAGER,
+                ),
+                "passager_dashboard",
+                "Mon espace",
+            ),
+            (
+                Personne.objects.create_user(
+                    username="connexion-conducteur",
+                    password="Mot-de-passe-123!",
+                    role=Personne.Role.CONDUCTEUR,
+                ),
+                "conducteur_dashboard",
+                "Espace conducteur",
+            ),
+            (
+                Personne.objects.create_user(
+                    username="connexion-administrateur",
+                    password="Mot-de-passe-123!",
+                    role=Personne.Role.ADMINISTRATEUR,
+                    is_staff=True,
+                ),
+                "admin_dashboard",
+                "Gestion de la plateforme",
+            ),
+        )
+
+        for utilisateur, espace, titre in utilisateurs:
+            with self.subTest(role=utilisateur.role):
+                self.client.logout()
+                response = self.client.post(
+                    reverse("connexion"),
+                    {
+                        "username": utilisateur.username,
+                        "password": "Mot-de-passe-123!",
+                    },
+                    follow=True,
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    response.redirect_chain,
+                    [(reverse(espace), 302)],
+                )
+                self.assertContains(response, titre)
+
+                response_routeur = self.client.get(reverse("tableau_bord"))
+                self.assertRedirects(response_routeur, reverse(espace))
 
 
 class EnsureAdminTest(TestCase):

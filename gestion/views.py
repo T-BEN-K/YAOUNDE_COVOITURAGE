@@ -2,7 +2,6 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models.deletion import ProtectedError
-from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -156,15 +155,34 @@ def admin_utilisateurs(request):
         messages.error(request, "Sélectionnez un compte avant de l’enregistrer.")
         return redirect("admin_utilisateurs")
 
-    form_class = AdminUtilisateurForm
     if utilisateur and utilisateur.pk == request.user.pk:
-        form_class = modelform_factory(
-            Personne,
-            fields=("first_name", "last_name", "email", "telephone"),
-        )
+        messages.info(request, "Modifiez votre compte depuis la page Profil.")
+        return redirect("profil")
+
+    action = request.POST.get("action") if request.method == "POST" else None
+    if action in {"suspendre", "reactiver"}:
+        if action == "suspendre" and utilisateur.is_active:
+            utilisateur.is_active = False
+            utilisateur.save(update_fields=["is_active"])
+            messages.success(
+                request,
+                f"Le compte {utilisateur.username} est suspendu. "
+                "Il ne peut plus se connecter.",
+            )
+        elif action == "reactiver" and not utilisateur.is_active:
+            utilisateur.is_active = True
+            utilisateur.save(update_fields=["is_active"])
+            messages.success(
+                request,
+                f"Le compte {utilisateur.username} est réactivé.",
+            )
+        else:
+            messages.info(request, "Le statut de ce compte est déjà à jour.")
+        return redirect("admin_utilisateurs")
+
     if request.method == "POST":
         ancien_role = utilisateur.role
-        form = form_class(request.POST, instance=utilisateur)
+        form = AdminUtilisateurForm(request.POST, instance=utilisateur)
         if form.is_valid():
             cible = form.save(commit=False)
             if (
@@ -179,14 +197,15 @@ def admin_utilisateurs(request):
             else:
                 if cible.role == Personne.Role.ADMINISTRATEUR:
                     cible.is_staff = True
-                elif cible.pk != request.user.pk:
+                else:
                     cible.is_staff = False
+                    cible.is_superuser = False
                 cible.save()
                 synchroniser_profil_role(cible)
                 messages.success(request, "Compte enregistré.")
                 return redirect("admin_utilisateurs")
     else:
-        form = form_class(instance=utilisateur) if utilisateur else None
+        form = AdminUtilisateurForm(instance=utilisateur) if utilisateur else None
 
     return render(
         request,
