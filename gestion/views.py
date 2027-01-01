@@ -36,7 +36,6 @@ def accueil(request):
 
 @login_required
 def tableau_bord(request):
-    cloturer_trajets_echus()
     if request.user.est_conducteur():
         return redirect("conducteur_dashboard")
     if request.user.est_administrateur():

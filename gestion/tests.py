@@ -1,4 +1,5 @@
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -192,6 +193,13 @@ class AdminDashboardTest(TestCase):
             is_staff=True,
         )
         self.client.force_login(self.admin)
+
+    def test_routeur_admin_ne_cloture_pas_les_trajets(self):
+        with patch("gestion.views.cloturer_trajets_echus") as cloturer:
+            response = self.client.get(reverse("tableau_bord"))
+
+        self.assertRedirects(response, reverse("admin_dashboard"))
+        cloturer.assert_not_called()
 
     def test_dashboard_expose_les_actions_essentielles_sans_statistiques(self):
         response = self.client.get(reverse("admin_dashboard"))
