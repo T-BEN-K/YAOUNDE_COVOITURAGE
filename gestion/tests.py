@@ -210,6 +210,25 @@ class AdminDashboardTest(TestCase):
         self.assertContains(response, reverse("admin_parametres", args=["lignes"]))
         self.assertContains(response, reverse("admin_parametres", args=["vehicules"]))
 
+    def test_connexion_admin_ouvre_directement_son_espace(self):
+        self.client.logout()
+
+        response = self.client.post(
+            reverse("connexion"),
+            {
+                "username": self.admin.username,
+                "password": "Mot-de-passe-123!",
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.redirect_chain,
+            [(reverse("admin_dashboard"), 302)],
+        )
+        self.assertContains(response, "Gestion de la plateforme")
+
     def test_admin_peut_traiter_un_incident_et_il_disparait_de_la_file(self):
         auteur = Personne.objects.create_user(
             username="auteur-incident",

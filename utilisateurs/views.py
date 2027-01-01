@@ -26,14 +26,19 @@ def connexion(request):
     if request.method == "POST":
         form = ConnexionForm(request, data=request.POST)
         if form.is_valid():
-            login(request, form.get_user())
+            user = form.get_user()
+            login(request, user)
             if next_url and url_has_allowed_host_and_scheme(
                 next_url,
                 allowed_hosts={request.get_host()},
                 require_https=request.is_secure(),
             ):
                 return redirect(next_url)
-            return redirect("tableau_bord")
+            if user.est_administrateur():
+                return redirect("admin_dashboard")
+            if user.est_conducteur():
+                return redirect("conducteur_dashboard")
+            return redirect("passager_dashboard")
     else:
         form = ConnexionForm(request)
     return render(
