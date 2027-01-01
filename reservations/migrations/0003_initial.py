@@ -13,7 +13,6 @@ def reparer_schema_legacy(apps, schema_editor):
         schema_editor,
         "reservations",
         {
-            "DemandeTrajet": ("passager",),
             "Incident": ("auteur", "reservation"),
             "Reservation": ("passager", "trajet"),
             "Paiement": ("reservation",),

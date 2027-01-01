@@ -2,6 +2,29 @@
 
 from django.db import migrations
 
+
+def archiver_tarifs_legacy(apps, schema_editor):
+    table = "trajets_tarif"
+    archive_table = "trajets_tarif_legacy_archive"
+    connection = schema_editor.connection
+
+    with connection.cursor() as cursor:
+        tables = set(connection.introspection.table_names(cursor))
+        if table not in tables:
+            return
+        if archive_table in tables:
+            raise RuntimeError(
+                f"La table d’archive {archive_table} existe déjà."
+            )
+        cursor.execute(
+            f"CREATE TABLE {schema_editor.quote_name(archive_table)} "
+            f"AS SELECT * FROM {schema_editor.quote_name(table)}"
+        )
+        cursor.execute(
+            f"DROP TABLE {schema_editor.quote_name(table)}"
+        )
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -10,7 +33,12 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.SeparateDatabaseAndState(
-            database_operations=[],
+            database_operations=[
+                migrations.RunPython(
+                    archiver_tarifs_legacy,
+                    migrations.RunPython.noop,
+                ),
+            ],
             state_operations=[
                 migrations.AlterUniqueTogether(
                     name='tarif',

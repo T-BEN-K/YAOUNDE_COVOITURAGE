@@ -25,32 +25,41 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
         variante_2 = Variante.objects.create(ligne=ligne, nom="Variante 2")
         etape_principale = Etape.objects.create(ligne=ligne, nom="Poste centrale")
 
-        with connection.cursor() as cursor:
-            contraintes = connection.introspection.get_constraints(
-                cursor,
-                Etape._meta.db_table,
-            )
-        nom_contrainte = next(
-            nom
-            for nom, contrainte in contraintes.items()
-            if contrainte.get("unique")
-            and set(contrainte.get("columns") or ()) == {"ligne_id", "nom"}
+        specifications = (
+            (Etape, ("ligne", "nom"), {"ligne_id", "nom"}),
+            (Variante, ("ligne", "nom"), {"ligne_id", "nom"}),
         )
-        unicite = models.UniqueConstraint(
-            fields=("ligne", "nom"),
-            name=nom_contrainte,
-        )
-        if connection.vendor == "sqlite":
+        contraintes_a_restaurer = []
+        for modele, champs, colonnes_attendues in specifications:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    f"DROP INDEX {connection.ops.quote_name(nom_contrainte)}"
+                contraintes = connection.introspection.get_constraints(
+                    cursor,
+                    modele._meta.db_table,
                 )
-        else:
-            with connection.schema_editor() as schema_editor:
-                schema_editor.remove_constraint(Etape, unicite)
+            nom_contrainte = next(
+                nom
+                for nom, contrainte in contraintes.items()
+                if contrainte.get("unique")
+                and set(contrainte.get("columns") or ()) == colonnes_attendues
+            )
+            unicite = models.UniqueConstraint(fields=champs, name=nom_contrainte)
+            contraintes_a_restaurer.append(
+                (modele, champs, colonnes_attendues, nom_contrainte, unicite),
+            )
+            if connection.vendor == "sqlite":
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        f"DROP INDEX {connection.ops.quote_name(nom_contrainte)}"
+                    )
+            else:
+                with connection.schema_editor() as schema_editor:
+                    schema_editor.remove_constraint(modele, unicite)
 
-        etape_doublon = None
         try:
+            variante_doublon = Variante.objects.create(
+                ligne=ligne,
+                nom="Variante 1",
+            )
             etape_doublon = Etape.objects.create(
                 ligne=ligne,
                 nom="Poste centrale",
@@ -70,6 +79,11 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
                 etape=etape_doublon,
                 ordre=1,
             )
+            VarianteEtape.objects.create(
+                variante=variante_doublon,
+                etape=etape_doublon,
+                ordre=1,
+            )
 
             migration = importlib.import_module("trajets.migrations.0002_initial")
             migration_apps = MigrationExecutor(connection).loader.project_state(
@@ -79,7 +93,9 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
                 migration.reparer_schema_legacy(migration_apps, schema_editor)
 
             etape_doublon.refresh_from_db()
+            variante_doublon.refresh_from_db()
             self.assertNotEqual(etape_doublon.nom, etape_principale.nom)
+            self.assertNotEqual(variante_doublon.nom, variante_1.nom)
             self.assertEqual(
                 VarianteEtape.objects.get(variante=variante_2).etape_id,
                 etape_principale.pk,
@@ -93,23 +109,34 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
             Etape.objects.filter(ligne=ligne).delete()
             Variante.objects.filter(ligne=ligne).delete()
             ligne.delete()
-            with connection.cursor() as cursor:
-                contraintes = connection.introspection.get_constraints(
-                    cursor,
-                    Etape._meta.db_table,
-                )
-            if nom_contrainte not in contraintes:
-                if connection.vendor == "sqlite":
-                    with connection.cursor() as cursor:
-                        cursor.execute(
-                            f"CREATE UNIQUE INDEX "
-                            f"{connection.ops.quote_name(nom_contrainte)} "
-                            f"ON {connection.ops.quote_name(Etape._meta.db_table)} "
-                            f"(ligne_id, nom)"
+            for modele, champs, colonnes_attendues, nom_contrainte, unicite in contraintes_a_restaurer:
+                with connection.cursor() as cursor:
+                    contraintes = connection.introspection.get_constraints(
+                        cursor,
+                        modele._meta.db_table,
+                    )
+                if not any(
+                    contrainte.get("unique")
+                    and set(contrainte.get("columns") or ()) == colonnes_attendues
+                    for contrainte in contraintes.values()
+                ):
+                    if connection.vendor == "sqlite":
+                        colonnes_sql = ", ".join(
+                            connection.ops.quote_name(f"{champ}_id")
+                            if champ != "nom"
+                            else connection.ops.quote_name(champ)
+                            for champ in champs
                         )
-                else:
-                    with connection.schema_editor() as schema_editor:
-                        schema_editor.add_constraint(Etape, unicite)
+                        with connection.cursor() as cursor:
+                            cursor.execute(
+                                f"CREATE UNIQUE INDEX "
+                                f"{connection.ops.quote_name(nom_contrainte)} "
+                                f"ON {connection.ops.quote_name(modele._meta.db_table)} "
+                                f"({colonnes_sql})"
+                            )
+                    else:
+                        with connection.schema_editor() as schema_editor:
+                            schema_editor.add_constraint(modele, unicite)
 
 
 class SensTrajetTest(TestCase):

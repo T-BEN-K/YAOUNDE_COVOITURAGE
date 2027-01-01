@@ -13,10 +13,9 @@ def reparer_schema_legacy(apps, schema_editor):
         schema_editor,
         "reservations",
         {
-            "DemandeTrajet": ("reservation",),
             "EvaluationVehicule": ("reservation",),
         },
-        modeles_contraintes=("DemandeTrajet", "EvaluationVehicule"),
+        modeles_contraintes=("EvaluationVehicule",),
         modeles_a_creer=("EvaluationVehicule",),
     )
 

@@ -12,8 +12,6 @@ def reparer_schema_legacy(apps, schema_editor):
     champs_par_modele = {
         "Disponibilite": ("conducteur", "vehicule", "ligne"),
         "Etape": ("ligne",),
-        "RegleHoraire": ("ligne",),
-        "Tarif": ("categorie", "ligne"),
         "Trajet": ("conducteur", "ligne", "vehicule", "variante"),
         "Variante": ("ligne", "etapes"),
         "VarianteEtape": ("etape", "variante"),
@@ -21,8 +19,6 @@ def reparer_schema_legacy(apps, schema_editor):
     modeles_contraintes = (
         "Disponibilite",
         "Etape",
-        "RegleHoraire",
-        "Tarif",
         "Variante",
         "VarianteEtape",
     )
@@ -34,6 +30,7 @@ def reparer_schema_legacy(apps, schema_editor):
         appliquer_contraintes=False,
     )
     consolider_etapes_dupliquees(apps, schema_editor)
+    renommer_variantes_dupliquees(apps, schema_editor)
     assurer_schema_existant(
         apps,
         schema_editor,
@@ -104,19 +101,67 @@ def consolider_etapes_dupliquees(apps, schema_editor):
 
 
 def _renommer_etape_legacy(Etape, db_alias, ligne_id, nom, etape_id):
-    suffixe = f" (étape {etape_id})"
-    longueur_max = Etape._meta.get_field("nom").max_length
-    nom_base = f"{nom[: longueur_max - len(suffixe)]}{suffixe}"
-    nouveau_nom = nom_base
+    _renommer_entite_legacy(
+        Etape,
+        db_alias,
+        ligne_id,
+        nom,
+        etape_id,
+        "étape",
+    )
+
+
+def renommer_variantes_dupliquees(apps, schema_editor):
+    Variante = apps.get_model("trajets", "Variante")
+    db_alias = schema_editor.connection.alias
+    doublons = list(
+        Variante.objects.using(db_alias)
+        .values("ligne_id", "nom")
+        .annotate(nombre=Count("pk"))
+        .filter(nombre__gt=1)
+        .order_by("ligne_id", "nom")
+    )
+    for doublon in doublons:
+        variantes = list(
+            Variante.objects.using(db_alias)
+            .filter(
+                ligne_id=doublon["ligne_id"],
+                nom=doublon["nom"],
+            )
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        for variante_id in variantes[1:]:
+            _renommer_entite_legacy(
+                Variante,
+                db_alias,
+                doublon["ligne_id"],
+                doublon["nom"],
+                variante_id,
+                "variante",
+            )
+
+
+def _renommer_entite_legacy(
+    modele,
+    db_alias,
+    ligne_id,
+    nom,
+    objet_id,
+    suffixe_type,
+):
+    suffixe = f" ({suffixe_type} {objet_id})"
+    longueur_max = modele._meta.get_field("nom").max_length
+    nouveau_nom = f"{nom[: longueur_max - len(suffixe)]}{suffixe}"
     numero = 2
-    while Etape.objects.using(db_alias).filter(
+    while modele.objects.using(db_alias).filter(
         ligne_id=ligne_id,
         nom=nouveau_nom,
-    ).exclude(pk=etape_id).exists():
-        autre_suffixe = f" (étape {etape_id}-{numero})"
+    ).exclude(pk=objet_id).exists():
+        autre_suffixe = f" ({suffixe_type} {objet_id}-{numero})"
         nouveau_nom = f"{nom[: longueur_max - len(autre_suffixe)]}{autre_suffixe}"
         numero += 1
-    Etape.objects.using(db_alias).filter(pk=etape_id).update(nom=nouveau_nom)
+    modele.objects.using(db_alias).filter(pk=objet_id).update(nom=nouveau_nom)
 
 
 class Migration(migrations.Migration):
