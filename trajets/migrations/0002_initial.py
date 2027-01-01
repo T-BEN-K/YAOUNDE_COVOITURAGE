@@ -167,6 +167,8 @@ def _renommer_entite_legacy(
 class Migration(migrations.Migration):
 
     initial = True
+    # Commit legacy-row repairs before PostgreSQL alters the affected tables.
+    atomic = False
 
     dependencies = [
         ('trajets', '0001_initial'),
