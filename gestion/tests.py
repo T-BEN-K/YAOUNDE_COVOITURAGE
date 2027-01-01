@@ -1,4 +1,6 @@
 from decimal import Decimal
+from io import StringIO
+from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase
@@ -41,6 +43,45 @@ class SeedBaseTest(TestCase):
             distances,
             [None, Decimal("4"), Decimal("6"), Decimal("4"), Decimal("2")],
         )
+
+
+class MainConsoleTest(TestCase):
+    def test_cree_liste_recherche_et_supprime_une_ligne(self):
+        reponses = iter(
+            [
+                "1",
+                "5",
+                "Ligne console",
+                "Leboudi",
+                "Poste central",
+                "True",
+                "3",
+                "5",
+                "4",
+                "5",
+                "Leboudi",
+                "2",
+                "5",
+                "0",
+            ]
+        )
+        sortie = StringIO()
+
+        def lire_reponse(prompt):
+            if prompt.startswith("ID de Ligne"):
+                return str(Ligne.objects.get(nom="Ligne console").pk)
+            if prompt.startswith("Tapez SUPPRIMER"):
+                return "SUPPRIMER"
+            return next(reponses)
+
+        with patch("builtins.input", side_effect=lire_reponse):
+            call_command("main", stdout=sortie)
+
+        self.assertFalse(Ligne.objects.filter(nom="Ligne console").exists())
+        texte_sortie = sortie.getvalue()
+        self.assertIn("Instance créée", texte_sortie)
+        self.assertIn("Ligne console", texte_sortie)
+        self.assertIn("Instance supprimée", texte_sortie)
 
 
 class PageAccessTest(TestCase):
