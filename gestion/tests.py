@@ -4,6 +4,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
+from reservations.models import Incident
 from trajets.models import Ligne, Variante, VarianteEtape
 from utilisateurs.models import Personne
 
@@ -61,6 +62,7 @@ class PageAccessTest(TestCase):
             reverse("conducteur_dashboard"),
             reverse("passager_dashboard"),
             reverse("admin_dashboard"),
+            reverse("admin_incidents"),
             reverse("admin_utilisateurs"),
             reverse("admin_parametres", args=["lignes"]),
             reverse("profil"),
@@ -129,3 +131,118 @@ class PageAccessTest(TestCase):
         )
         self.client.force_login(admin)
         self.assertEqual(self.client.get(reverse("admin_dashboard")).status_code, 200)
+
+
+class AdminDashboardTest(TestCase):
+    def setUp(self):
+        self.admin = Personne.objects.create_user(
+            username="admin-dashboard",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.ADMINISTRATEUR,
+            is_staff=True,
+        )
+        self.client.force_login(self.admin)
+
+    def test_dashboard_expose_les_actions_essentielles_sans_statistiques(self):
+        response = self.client.get(reverse("admin_dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        for key in (
+            "utilisateurs",
+            "trajets",
+            "reservations",
+            "paiements",
+            "incidents",
+        ):
+            self.assertNotIn(key, response.context)
+        self.assertContains(response, reverse("admin_utilisateurs"))
+        self.assertContains(response, reverse("admin_incidents"))
+        self.assertContains(response, reverse("admin_parametres", args=["lignes"]))
+        self.assertContains(response, reverse("admin_parametres", args=["vehicules"]))
+
+    def test_admin_peut_traiter_un_incident_et_il_disparait_de_la_file(self):
+        auteur = Personne.objects.create_user(
+            username="auteur-incident",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        incident = Incident.objects.create(
+            auteur=auteur,
+            type=Incident.Type.RETARD,
+            description="Le trajet a subi un retard.",
+        )
+
+        liste = self.client.get(reverse("admin_incidents"))
+        self.assertContains(liste, "Le trajet a subi un retard.")
+        self.assertFalse(Incident.objects.get(pk=incident.pk).traite)
+
+        response = self.client.post(
+            reverse("admin_marquer_incident_traite", args=[incident.pk]),
+        )
+
+        self.assertRedirects(response, reverse("admin_incidents"))
+        incident.refresh_from_db()
+        self.assertTrue(incident.traite)
+        self.assertNotContains(
+            self.client.get(reverse("admin_incidents")),
+            "Le trajet a subi un retard.",
+        )
+
+    def test_traitement_incident_refuse_get_et_inconnu(self):
+        auteur = Personne.objects.create_user(
+            username="auteur-incident-http",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        incident = Incident.objects.create(
+            auteur=auteur,
+            type=Incident.Type.AUTRE,
+            description="Signalement de test.",
+        )
+
+        url = reverse("admin_marquer_incident_traite", args=[incident.pk])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(
+            self.client.post(
+                reverse("admin_marquer_incident_traite", args=[99999]),
+            ).status_code,
+            404,
+        )
+        incident.refresh_from_db()
+        self.assertFalse(incident.traite)
+
+    def test_un_passager_ne_peut_pas_traiter_un_incident(self):
+        passager = Personne.objects.create_user(
+            username="passager-incidents",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        incident = Incident.objects.create(
+            auteur=passager,
+            type=Incident.Type.AUTRE,
+            description="Signalement à conserver.",
+        )
+        self.client.force_login(passager)
+
+        response = self.client.post(
+            reverse("admin_marquer_incident_traite", args=[incident.pk]),
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("tableau_bord"))
+        incident.refresh_from_db()
+        self.assertFalse(incident.traite)
+
+    def test_suppression_directe_d_une_ligne_est_refusee(self):
+        ligne = Ligne.objects.create(
+            nom="Ligne protégée",
+            origine="Test",
+            destination="Centre",
+        )
+
+        self.client.post(
+            reverse("admin_parametres", args=["lignes"]),
+            {"item_id": ligne.pk, "action": "delete"},
+        )
+
+        self.assertTrue(Ligne.objects.filter(pk=ligne.pk).exists())

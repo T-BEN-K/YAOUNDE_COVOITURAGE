@@ -3,8 +3,10 @@ from django.contrib.auth.decorators import login_required
 from django.db.models.deletion import ProtectedError
 from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 
-from reservations.models import Incident, Paiement, Reservation
+from reservations.models import Incident, Reservation
 from reservations.services import cloturer_trajets_echus
 from trajets.forms import LigneForm, VarianteEtapeForm, VarianteForm
 from trajets.models import (
@@ -15,7 +17,7 @@ from trajets.models import (
     VarianteEtape,
 )
 from utilisateurs.models import Personne
-from utilisateurs.services import peut_suspendre, synchroniser_profil_role
+from utilisateurs.services import synchroniser_profil_role
 from vehicules.forms import AdminVehiculeForm
 from vehicules.models import Vehicule
 from .forms import AdminUtilisateurForm
@@ -50,11 +52,14 @@ def conducteur_dashboard(request):
             "trajets": Trajet.objects.filter(conducteur=request.user),
             "reservations": Reservation.objects.filter(
                 trajet__conducteur=request.user,
-            ).exclude(statut=Reservation.Statut.ANNULEE),
+            )
+            .exclude(statut=Reservation.Statut.ANNULEE)
+            .select_related("passager", "trajet__ligne", "paiement"),
             "disponibilites": Disponibilite.objects.filter(
                 conducteur=request.user,
                 active=True,
-            ),
+                depart_prevu__gt=timezone.now(),
+            ).select_related("ligne", "vehicule"),
         },
     )
 
@@ -71,7 +76,9 @@ def passager_dashboard(request):
             "reservation_active": Reservation.objects.filter(
                 passager=request.user,
                 statut__in=["ATTRIBUEE", "CONFIRMEE", "EN_COURS"],
-            ).select_related("trajet__ligne", "trajet__conducteur").first(),
+            )
+            .select_related("trajet__ligne", "trajet__conducteur", "paiement")
+            .first(),
             "reservations_terminees": Reservation.objects.filter(
                 passager=request.user,
                 statut=Reservation.Statut.TERMINEE,
@@ -88,24 +95,34 @@ def _admin_only(request):
 def admin_dashboard(request):
     if not _admin_only(request):
         return redirect("tableau_bord")
-    return render(
-        request,
-        "gestion/admin_dashboard.html",
-        {
-            "utilisateurs": Personne.objects.count(),
-            "conducteurs": Personne.objects.filter(
-                role=Personne.Role.CONDUCTEUR,
-            ).count(),
-            "passagers": Personne.objects.filter(
-                role=Personne.Role.PASSAGER,
-            ).count(),
-            "vehicules": Vehicule.objects.count(),
-            "trajets": Trajet.objects.count(),
-            "reservations": Reservation.objects.count(),
-            "paiements": Paiement.objects.filter(confirme_le__isnull=False).count(),
-            "incidents": Incident.objects.filter(traite=False).count(),
-        },
+    return render(request, "gestion/admin_dashboard.html")
+
+
+@login_required
+def admin_incidents(request):
+    if not _admin_only(request):
+        return redirect("tableau_bord")
+    incidents = (
+        Incident.objects.filter(traite=False)
+        .select_related("auteur", "reservation__trajet__ligne")
+        .order_by("cree_le", "pk")
     )
+    return render(request, "gestion/admin_incidents.html", {"incidents": incidents})
+
+
+@login_required
+@require_POST
+def admin_marquer_incident_traite(request, incident_id):
+    if not _admin_only(request):
+        return redirect("tableau_bord")
+    incident = get_object_or_404(Incident, pk=incident_id)
+    if incident.traite:
+        messages.info(request, "Cet incident est déjà traité.")
+    else:
+        incident.traite = True
+        incident.save(update_fields=["traite"])
+        messages.success(request, "Incident marqué comme traité.")
+    return redirect("admin_incidents")
 
 
 @login_required
@@ -118,24 +135,6 @@ def admin_utilisateurs(request):
         if utilisateur_id
         else None
     )
-
-    if request.method == "POST" and request.POST.get("action") in {"suspendre", "reactiver"}:
-        cible = get_object_or_404(Personne, pk=request.POST.get("utilisateur_id"))
-        if request.POST["action"] == "suspendre":
-            if not peut_suspendre(request.user, cible):
-                messages.error(
-                    request,
-                    "Vous ne pouvez pas suspendre votre propre compte ou le dernier administrateur actif.",
-                )
-            else:
-                cible.is_active = False
-                cible.save(update_fields=["is_active"])
-                messages.success(request, "Compte suspendu.")
-        else:
-            cible.is_active = True
-            cible.save(update_fields=["is_active"])
-            messages.success(request, "Compte réactivé.")
-        return redirect("admin_utilisateurs")
 
     form_class = AdminUtilisateurForm
     if utilisateur and utilisateur.pk == request.user.pk:
@@ -196,6 +195,9 @@ def admin_parametres(request, section):
         return redirect("admin_parametres", section=section)
 
     if request.method == "POST" and request.POST.get("action") == "delete" and item:
+        if section not in {"variantes", "etapes", "vehicules"}:
+            messages.error(request, "La suppression n'est pas autorisée pour cette section.")
+            return redirect("admin_parametres", section=section)
         try:
             item.delete()
         except ProtectedError:

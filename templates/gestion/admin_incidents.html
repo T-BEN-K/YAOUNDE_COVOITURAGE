@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Incidents à examiner — Administration{% endblock %}
+{% block content %}
+<section class="admin-page">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Administration</span>
+            <h1>Incidents à examiner</h1>
+            <p>Consultez les signalements ouverts et marquez-les comme traités après vérification.</p>
+        </div>
+        <a class="button button-secondary" href="{% url 'admin_dashboard' %}">Retour à l’administration</a>
+    </div>
+    <div class="grid">
+        {% for incident in incidents %}
+            <article class="card admin-incident">
+                <div class="admin-incident-heading">
+                    <div>
+                        <span class="eyebrow">{{ incident.get_type_display }}</span>
+                        <h2>{{ incident.auteur.get_full_name|default:incident.auteur.username }}</h2>
+                    </div>
+                    <time datetime="{{ incident.cree_le|date:'c' }}">{{ incident.cree_le|date:"d/m/Y à H:i" }}</time>
+                </div>
+                <p>{{ incident.description|linebreaksbr }}</p>
+                {% if incident.reservation %}
+                    <p class="admin-meta">
+                        Réservation #{{ incident.reservation.pk }} ·
+                        {{ incident.reservation.trajet.ligne.nom }} ·
+                        {{ incident.reservation.get_statut_display }}
+                    </p>
+                {% else %}
+                    <p class="admin-meta">Aucune réservation associée.</p>
+                {% endif %}
+                <form method="post" action="{% url 'admin_marquer_incident_traite' incident.pk %}">
+                    {% csrf_token %}
+                    <button type="submit">Marquer comme traité</button>
+                </form>
+            </article>
+        {% empty %}
+            <div class="card admin-empty">
+                <h2>Aucun incident en attente</h2>
+                <p>Les nouveaux signalements apparaîtront ici.</p>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

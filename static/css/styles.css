@@ -291,27 +291,111 @@ form p {
     border: 1px solid #f0cf5b;
 }
 
-.stat strong {
-    display: block;
-    font-size: 2rem;
+.admin-page {
+    max-width: 1150px;
+    margin: 0 auto;
 }
 
-.stat span {
+.page-shell {
+    max-width: 1150px;
+    margin: 0 auto;
+}
+
+.dashboard-actions,
+.user-actions {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    flex-wrap: wrap;
+}
+
+.user-actions {
+    justify-content: flex-end;
+}
+
+.admin-page .section-heading {
+    margin-bottom: 1.5rem;
+}
+
+.admin-page .section-heading h1 {
+    font-size: clamp(2rem, 4vw, 3rem);
+}
+
+.admin-page .section-heading p,
+.admin-action p,
+.admin-empty p,
+.admin-meta {
     color: var(--muted);
 }
 
-.admin-nav {
-    display: flex;
-    gap: .75rem;
-    flex-wrap: wrap;
-    margin: 2rem 0;
+.admin-actions {
+    margin: 0 auto;
 }
 
-.admin-nav a {
-    padding: .65rem .9rem;
-    border: 1px solid var(--border);
-    border-radius: .65rem;
-    background: white;
+.admin-action {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: .55rem;
+}
+
+.admin-action h2,
+.admin-action p {
+    margin: 0;
+}
+
+.admin-action p {
+    flex: 1;
+}
+
+.admin-links {
+    display: flex;
+    gap: .6rem 1rem;
+    flex-wrap: wrap;
+    margin-top: .5rem;
+}
+
+.admin-incident-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+.admin-incident-heading h2 {
+    margin: .35rem 0 0;
+}
+
+.admin-incident time {
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.admin-meta {
+    font-size: .92rem;
+}
+
+.alert-success {
+    background: #e8f5ec;
+    border-color: #9dcfad;
+}
+
+.alert-error {
+    background: #fff0ef;
+    border-color: #e3a5a0;
+    color: var(--danger);
+}
+
+.alert-info {
+    background: #eef5fb;
+    border-color: #a9c5df;
+}
+
+.filters label {
+    display: grid;
+    gap: .3rem;
+    color: var(--muted);
+    font-size: .9rem;
 }
 
 .list-row {
@@ -371,5 +455,15 @@ form p {
     .section-heading {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    .list-row,
+    .admin-incident-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .user-actions {
+        justify-content: flex-start;
     }
 }

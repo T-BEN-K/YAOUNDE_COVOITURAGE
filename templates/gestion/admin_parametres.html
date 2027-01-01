@@ -21,7 +21,7 @@
                     <div><strong>{{ element }}</strong></div>
                     <div>
                         <a href="{% url 'admin_parametres' section %}?item_id={{ element.pk }}">Modifier</a>
-                        {% if section in "lignes variantes" %}
+                        {% if section == "lignes" or section == "variantes" %}
                             <form method="post">
                                 {% csrf_token %}
                                 <input type="hidden" name="item_id" value="{{ element.pk }}">
@@ -31,7 +31,7 @@
                                 </button>
                             </form>
                         {% endif %}
-                        {% if section in "variantes etapes vehicules" %}
+                        {% if section == "variantes" or section == "etapes" or section == "vehicules" %}
                             <form method="post">
                                 {% csrf_token %}
                                 <input type="hidden" name="item_id" value="{{ element.pk }}">

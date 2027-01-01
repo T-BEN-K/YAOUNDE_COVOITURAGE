@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from utilisateurs.models import Personne
@@ -117,3 +118,16 @@ class TrajetFormTest(TestCase):
         )
         self.assertFalse(form.is_valid())
         self.assertIn("__all__", form.errors)
+
+
+class TrajetSearchTest(TestCase):
+    def test_filtres_invalides_affichent_un_message_sans_faire_planter_la_page(self):
+        response = self.client.get(
+            reverse("rechercher_trajets"),
+            {"ligne": "pas-un-identifiant", "sens": "inconnu", "date": "pas-une-date"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["erreur_recherche"])
+        self.assertEqual(list(response.context["trajets"]), [])
+        self.assertEqual(response.context["selected_sens"], "")

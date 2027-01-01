@@ -1,24 +1,43 @@
 {% extends "base.html" %}
-{% block title %}Administration{% endblock %}
+{% block title %}Administration — Yaoundé Covoiturage{% endblock %}
 {% block content %}
-<section>
-    <span class="eyebrow">Administration</span><h1>Tableau de bord</h1>
-    <div class="grid grid-4">
-        <article class="stat"><strong>{{ utilisateurs }}</strong><span>Utilisateurs</span></article>
-        <article class="stat"><strong>{{ conducteurs }}</strong><span>Conducteurs</span></article>
-        <article class="stat"><strong>{{ passagers }}</strong><span>Passagers</span></article>
-        <article class="stat"><strong>{{ vehicules }}</strong><span>Véhicules</span></article>
-        <article class="stat"><strong>{{ trajets }}</strong><span>Trajets</span></article>
-        <article class="stat"><strong>{{ reservations }}</strong><span>Réservations</span></article>
-        <article class="stat"><strong>{{ paiements }}</strong><span>Paiements confirmés</span></article>
-        <article class="stat"><strong>{{ incidents }}</strong><span>Incidents à traiter</span></article>
+<section class="admin-page">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Administration</span>
+            <h1>Gestion de la plateforme</h1>
+            <p>Accédez directement aux tâches essentielles.</p>
+        </div>
     </div>
-    <nav class="admin-nav">
-        <a href="{% url 'admin_utilisateurs' %}">Utilisateurs</a>
-        <a href="{% url 'admin_parametres' 'lignes' %}">Lignes</a>
-        <a href="{% url 'admin_parametres' 'variantes' %}">Variantes</a>
-        <a href="{% url 'admin_parametres' 'etapes' %}">Étapes</a>
-        <a href="{% url 'admin_parametres' 'vehicules' %}">Véhicules</a>
-    </nav>
+    <div class="grid grid-2 admin-actions">
+        <article class="card admin-action">
+            <span class="eyebrow">Comptes</span>
+            <h2>Utilisateurs</h2>
+            <p>Gérer les rôles, les profils et l’accès des comptes.</p>
+            <a class="button button-small" href="{% url 'admin_utilisateurs' %}">Gérer les utilisateurs</a>
+        </article>
+        <article class="card admin-action">
+            <span class="eyebrow">Suivi</span>
+            <h2>Incidents</h2>
+            <p>Examiner les signalements et clôturer ceux qui ont été traités.</p>
+            <a class="button button-small" href="{% url 'admin_incidents' %}">Examiner les incidents</a>
+        </article>
+        <article class="card admin-action">
+            <span class="eyebrow">Réseau</span>
+            <h2>Lignes et parcours</h2>
+            <p>Maintenir les lignes, variantes et étapes utilisées pour les trajets.</p>
+            <div class="admin-links">
+                <a href="{% url 'admin_parametres' 'lignes' %}">Lignes</a>
+                <a href="{% url 'admin_parametres' 'variantes' %}">Variantes</a>
+                <a href="{% url 'admin_parametres' 'etapes' %}">Étapes</a>
+            </div>
+        </article>
+        <article class="card admin-action">
+            <span class="eyebrow">Parc</span>
+            <h2>Véhicules</h2>
+            <p>Consulter et gérer les véhicules enregistrés sur la plateforme.</p>
+            <a class="button button-small" href="{% url 'admin_parametres' 'vehicules' %}">Gérer les véhicules</a>
+        </article>
+    </div>
 </section>
 {% endblock %}

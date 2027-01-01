@@ -1,18 +1,36 @@
 {% extends "base.html" %}
 {% block title %}Espace conducteur{% endblock %}
 {% block content %}
-<section>
-    <span class="eyebrow">Conducteur</span><h1>Mon espace</h1>
+<section class="page-shell">
     <div class="section-heading">
-        <p>Publiez un trajet, consultez vos véhicules et vos réservations.</p>
-        <a class="button" href="{% url 'publier_trajet' %}">Publier un trajet</a>
-        <a class="button" href="{% url 'declarer_disponibilite' %}">Déclarer une disponibilité</a>
+        <div>
+            <span class="eyebrow">Conducteur</span>
+            <h1>Mon espace</h1>
+            <p>Gérez vos véhicules, disponibilités, trajets et réservations.</p>
+        </div>
+        <div class="dashboard-actions">
+            {% if vehicules %}
+                <a class="button button-secondary" href="{% url 'declarer_disponibilite' %}">Déclarer une disponibilité</a>
+                {% if disponibilites %}
+                    <a class="button" href="{% url 'publier_trajet' %}">Publier un trajet</a>
+                {% endif %}
+            {% else %}
+                <a class="button" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule</a>
+            {% endif %}
+        </div>
     </div>
+    {% if vehicules and not disponibilites %}
+        <div class="alert alert-info">Déclarez une disponibilité avant de publier un trajet.</div>
+    {% elif not vehicules %}
+        <div class="alert alert-info">Ajoutez d’abord un véhicule pour déclarer vos disponibilités et publier un trajet.</div>
+    {% endif %}
     <article class="card">
-        <h2>Disponibilités</h2>
+        <h2>Prochaines disponibilités</h2>
         {% for disponibilite in disponibilites %}
-            <p>{{ disponibilite.ligne.nom }} · {{ disponibilite.depart_prevu|date:"d/m/Y H:i" }}</p>
-        {% empty %}<p>Aucune disponibilité déclarée.</p>{% endfor %}
+            <p>{{ disponibilite.ligne.nom }} · {{ disponibilite.depart_prevu|date:"d/m/Y à H:i" }} · {{ disponibilite.vehicule }}</p>
+        {% empty %}
+            <p>Aucune disponibilité future.</p>
+        {% endfor %}
     </article>
     <div class="grid grid-2">
         <article class="card">
@@ -24,9 +42,11 @@
         </article>
         <article class="card">
             <h2>Mes trajets</h2>
-            {% for trajet in trajets %}
-                <p>{{ trajet }} · {{ trajet.places_disponibles }} place(s)</p>
-            {% empty %}<p>Aucun trajet publié.</p>{% endfor %}
+            {% for trajet in trajets|slice:":5" %}
+                <p>{{ trajet }} · {{ trajet.places_disponibles }} place(s) restante(s)</p>
+            {% empty %}
+                <p>Aucun trajet publié.</p>
+            {% endfor %}
         </article>
     </div>
     <article class="card">
@@ -37,11 +57,11 @@
                     <strong>{{ reservation.passager.username }}</strong>
                     <span>{{ reservation.trajet }} · position {{ reservation.ordre_arrivee }}</span>
                 </div>
-                <div>
-                    {% if not reservation.confirmation_conducteur %}
+                <div class="dashboard-actions">
+                    {% if not reservation.confirmation_conducteur and reservation.statut != "TERMINEE" %}
                         <form method="post" action="{% url 'confirmer_prise' reservation.pk %}">
                             {% csrf_token %}
-                            <button type="submit">Confirmer la prise en charge</button>
+                            <button class="button-small" type="submit">Confirmer la prise en charge</button>
                         </form>
                     {% endif %}
                     {% if not reservation.paiement.confirmation_conducteur %}

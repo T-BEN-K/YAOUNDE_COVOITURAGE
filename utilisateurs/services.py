@@ -1,5 +1,3 @@
-from django.db.models import Q
-
 from .models import Conducteur, Passager, Personne
 
 
@@ -17,14 +15,3 @@ def synchroniser_profil_role(user):
     else:
         Conducteur.objects.filter(personne_ptr=user).delete()
         Passager.objects.filter(personne_ptr=user).delete()
-
-
-def peut_suspendre(administrateur, cible):
-    if administrateur.pk == cible.pk:
-        return False
-    if cible.est_administrateur():
-        actifs = Personne.objects.filter(is_active=True).filter(
-            Q(role=Personne.Role.ADMINISTRATEUR) | Q(is_staff=True),
-        ).count()
-        return actifs > 1
-    return True

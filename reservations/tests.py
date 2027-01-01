@@ -67,6 +67,39 @@ class ReservationTest(TestCase):
         with self.assertRaises(ValueError):
             creer_reservation(autre_passager, self.trajet)
 
+    def test_reservation_refuse_un_trajet_deja_commence(self):
+        passager = Personne.objects.create_user(
+            username="passager-retard",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        self.trajet.depart_prevu = timezone.now() - timedelta(minutes=1)
+        self.trajet.save(update_fields=["depart_prevu"])
+
+        with self.assertRaisesMessage(ValueError, "Ce trajet a déjà commencé ou est passé."):
+            creer_reservation(passager, self.trajet)
+
+        self.trajet.refresh_from_db()
+        self.assertEqual(self.trajet.places_disponibles, 1)
+
+    def test_espaces_passager_et_conducteur_rendent_une_reservation_sans_paiement(self):
+        passager = Personne.objects.create_user(
+            username="passager-sans-paiement",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        reservation = creer_reservation(passager, self.trajet)
+
+        self.client.force_login(passager)
+        reponse_passager = self.client.get(reverse("passager_dashboard"))
+        self.assertEqual(reponse_passager.status_code, 200)
+        self.assertContains(reponse_passager, str(reservation.ordre_arrivee))
+
+        self.client.force_login(self.conducteur)
+        reponse_conducteur = self.client.get(reverse("conducteur_dashboard"))
+        self.assertEqual(reponse_conducteur.status_code, 200)
+        self.assertContains(reponse_conducteur, passager.username)
+
     def test_cloture_ne_depends_pas_du_paiement(self):
         passager = Personne.objects.create_user(
             username="passager-cloture",

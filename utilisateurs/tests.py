@@ -7,7 +7,6 @@ from django.urls import reverse
 
 from gestion.forms import AdminUtilisateurForm
 from .models import Conducteur, Passager, Personne
-from .services import peut_suspendre
 
 
 class AdministrationUtilisateurTest(TestCase):
@@ -20,42 +19,34 @@ class AdministrationUtilisateurTest(TestCase):
             is_superuser=True,
         )
 
-    def test_administrateur_ne_peut_pas_se_suspendre(self):
+    def test_interface_admin_ne_propose_plus_la_suspension_des_comptes(self):
+        cible = Personne.objects.create_user(
+            username="compte-actif",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
         self.client.force_login(self.admin)
-        response = self.client.post(
+        reponse_liste = self.client.get(reverse("admin_utilisateurs"))
+        self.assertNotContains(reponse_liste, "Suspendre")
+        self.assertNotContains(reponse_liste, "Réactiver")
+
+        self.client.post(
             reverse("admin_utilisateurs"),
             {
                 "action": "suspendre",
-                "utilisateur_id": self.admin.pk,
+                "utilisateur_id": cible.pk,
+                "first_name": cible.first_name,
+                "last_name": cible.last_name,
+                "email": cible.email,
+                "telephone": cible.telephone or "",
+                "role": cible.role,
             },
         )
-        self.assertEqual(response.status_code, 302)
-        self.admin.refresh_from_db()
-        self.assertTrue(self.admin.is_active)
-        self.assertFalse(peut_suspendre(self.admin, self.admin))
-
-    def test_un_autre_administrateur_peut_etre_suspendu_si_un_autre_reste_actif(self):
-        autre = Personne.objects.create_user(
-            username="autre-admin",
-            password="Mot-de-passe-123!",
-            role=Personne.Role.ADMINISTRATEUR,
-            is_staff=True,
-        )
-        self.assertTrue(peut_suspendre(self.admin, autre))
+        cible.refresh_from_db()
+        self.assertTrue(cible.is_active)
 
     def test_formulaire_admin_ne_modifie_pas_is_active(self):
         self.assertNotIn("is_active", AdminUtilisateurForm().fields)
-
-    def test_dernier_administrateur_actif_ne_peut_pas_etre_suspendu(self):
-        self.admin.is_active = False
-        self.admin.save(update_fields=["is_active"])
-        cible = Personne.objects.create_user(
-            username="dernier-admin",
-            password="Mot-de-passe-123!",
-            role=Personne.Role.ADMINISTRATEUR,
-            is_staff=True,
-        )
-        self.assertFalse(peut_suspendre(self.admin, cible))
 
 
 class EnsureAdminTest(TestCase):

@@ -33,8 +33,7 @@ Chaque `Trajet` possède un champ `sens` (`ALLER` ou `RETOUR`). Les variantes re
 - Un passager ne peut avoir qu’une réservation active.
 - Les places sont attribuées dans l’ordre d’arrivée.
 - Un conducteur ne peut publier qu’avec son propre véhicule.
-- Un administrateur ne peut pas suspendre son propre compte.
-- Le dernier administrateur actif ne peut pas être suspendu.
+- La gestion intégrée des utilisateurs ne permet pas de suspendre ou réactiver un compte.
 - Le paiement nécessite deux confirmations, mais ne bloque jamais la fin du trajet.
 - Le compte administrateur est créé uniquement lorsqu'il n'existe pas; un mot de passe existant n'est jamais écrasé.
 

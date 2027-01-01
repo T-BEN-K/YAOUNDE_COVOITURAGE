@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.utils import timezone
 from trajets.services import itineraire_snapshot
 from .models import Reservation
 
@@ -18,6 +19,8 @@ def creer_reservation(passager, trajet, nombre_places=1):
     trajet_verrouille = type(trajet).objects.select_for_update().get(pk=trajet.pk)
     if trajet_verrouille.statut != trajet_verrouille.Statut.OUVERT:
         raise ValueError("Ce trajet n'est plus ouvert.")
+    if trajet_verrouille.depart_prevu <= timezone.now():
+        raise ValueError("Ce trajet a déjà commencé ou est passé.")
     if nombre_places > trajet_verrouille.places_disponibles:
         raise ValueError("Il ne reste pas assez de places.")
 

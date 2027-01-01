@@ -1,30 +1,40 @@
 {% extends "base.html" %}
 {% block title %}Rechercher un trajet{% endblock %}
 {% block content %}
-<section>
+<section class="page-shell">
     <div class="section-heading"><div><span class="eyebrow">Trajets disponibles</span><h1>Rechercher</h1></div></div>
     <form method="get" class="filters">
-        <select name="ligne">
+        <label>
+            Ligne
+            <select name="ligne">
             <option value="">Toutes les lignes</option>
             {% for ligne in lignes %}
-                <option value="{{ ligne.pk }}">{{ ligne.nom }}</option>
+                <option value="{{ ligne.pk }}" {% if selected_ligne == ligne.pk|stringformat:"s" %}selected{% endif %}>{{ ligne.nom }}</option>
             {% endfor %}
-        </select>
-        <select name="sens">
+            </select>
+        </label>
+        <label>
+            Sens
+            <select name="sens">
             <option value="">Tous les sens</option>
-            <option value="ALLER">Vers le Poste central</option>
-            <option value="RETOUR">Vers la localité</option>
-        </select>
-        <input type="date" name="date">
-        <button type="submit">Afficher</button>
+            <option value="ALLER" {% if selected_sens == "ALLER" %}selected{% endif %}>Vers le Poste central</option>
+            <option value="RETOUR" {% if selected_sens == "RETOUR" %}selected{% endif %}>Vers la localité</option>
+            </select>
+        </label>
+        <label>
+            Date
+            <input type="date" name="date" value="{{ selected_date }}">
+        </label>
+        <button type="submit">Rechercher</button>
     </form>
+    {% if erreur_recherche %}<div class="alert alert-error">{{ erreur_recherche }}</div>{% endif %}
     <div class="grid grid-3">
         {% for trajet in trajets %}
             <article class="card">
                 <span class="eyebrow">{{ trajet.get_sens_display }}</span>
                 <h2>{{ trajet.ligne.nom }}</h2>
                 <p>{{ trajet.variante.nom }}</p>
-                <p>{{ trajet.depart_prevu|date:"d/m/Y H:i" }} · {{ trajet.places_disponibles }} place(s)</p>
+                <p>{{ trajet.depart_prevu|date:"d/m/Y à H:i" }} · {{ trajet.places_disponibles }} place(s) disponible(s)</p>
                 <p><strong>{{ trajet.obtenir_prix }} FCFA</strong></p>
                 {% if user.is_authenticated and user.est_passager %}
                     <a class="button" href="{% url 'reserver' trajet.pk %}">Réserver</a>

@@ -13,7 +13,7 @@
             <span class="brand-mark">YC</span>
             <span>Yaoundé Covoiturage</span>
         </a>
-        <nav>
+        <nav aria-label="Navigation principale">
             {% if user.is_authenticated %}
                 {% if user.est_conducteur %}
                     <a href="{% url 'conducteur_dashboard' %}">Espace conducteur</a>
@@ -40,7 +40,7 @@
     </header>
     <main>
         {% for message in messages %}
-            <div class="alert">{{ message }}</div>
+            <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
