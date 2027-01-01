@@ -44,12 +44,15 @@ class SeedBaseTest(TestCase):
 
 
 class PageAccessTest(TestCase):
-    def test_accueil_expose_la_recherche_aux_visiteurs(self):
+    def test_accueil_ne_propose_que_connexion_ou_inscription(self):
         response = self.client.get(reverse("accueil"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, reverse("rechercher_trajets"))
-        self.assertContains(response, "Rechercher un trajet")
+        self.assertContains(response, reverse("connexion"))
+        self.assertContains(response, reverse("inscription"))
+        self.assertNotContains(response, "rechercher_trajets")
+        self.assertNotContains(response, "Rechercher un trajet")
+        self.assertNotContains(response, "site-nav")
 
     def test_pages_publiques_sont_accessibles(self):
         for url_name in (
