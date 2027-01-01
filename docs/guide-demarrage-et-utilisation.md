@@ -29,9 +29,11 @@ La page **Profil** sert à modifier les informations personnelles.
 5. Signaler un incident associé à la réservation. Après la fin du trajet,
    évaluer le conducteur et le véhicule.
 
-Un passager ne peut conserver qu’une réservation active à la fois. Les trajets
-échus et leurs réservations sont clôturés lorsqu’un espace conducteur ou
-passager est consulté.
+Un passager ne peut conserver qu’une réservation active à la fois. Les pages
+des espaces ne modifient pas les trajets lors d’une requête GET. La commande
+`python manage.py cloturer_trajets` clôture les trajets échus et leurs
+réservations; pour une clôture automatique, configurer cette commande dans un
+planificateur périodique de l’environnement d’hébergement.
 
 ### Conducteur
 

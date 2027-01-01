@@ -194,12 +194,30 @@ class AdminDashboardTest(TestCase):
         )
         self.client.force_login(self.admin)
 
-    def test_routeur_admin_ne_cloture_pas_les_trajets(self):
-        with patch("gestion.views.cloturer_trajets_echus") as cloturer:
-            response = self.client.get(reverse("tableau_bord"))
-
-        self.assertRedirects(response, reverse("admin_dashboard"))
-        cloturer.assert_not_called()
+    def test_les_espaces_ne_cloturent_pas_les_trajets_sur_une_requete_get(self):
+        passager = Personne.objects.create_user(
+            username="passager-sans-cloture",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.PASSAGER,
+        )
+        conducteur = Personne.objects.create_user(
+            username="conducteur-sans-cloture",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        for utilisateur, espace in (
+            (self.admin, "admin_dashboard"),
+            (passager, "passager_dashboard"),
+            (conducteur, "conducteur_dashboard"),
+        ):
+            with self.subTest(espace=espace):
+                self.client.force_login(utilisateur)
+                with patch(
+                    "reservations.services.cloturer_trajets_echus",
+                ) as cloturer:
+                    response = self.client.get(reverse(espace))
+                self.assertEqual(response.status_code, 200)
+                cloturer.assert_not_called()
 
     def test_dashboard_expose_les_actions_essentielles_sans_statistiques(self):
         response = self.client.get(reverse("admin_dashboard"))

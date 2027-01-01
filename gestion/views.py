@@ -7,7 +7,6 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from reservations.models import Incident, Reservation
-from reservations.services import cloturer_trajets_echus
 from trajets.forms import LigneForm, VarianteEtapeForm, VarianteForm
 from trajets.models import (
     Disponibilite,
@@ -44,7 +43,6 @@ def tableau_bord(request):
 
 @login_required
 def conducteur_dashboard(request):
-    cloturer_trajets_echus()
     if not request.user.est_conducteur():
         return redirect("tableau_bord")
     return render(
@@ -73,7 +71,6 @@ def conducteur_dashboard(request):
 
 @login_required
 def passager_dashboard(request):
-    cloturer_trajets_echus()
     if not request.user.est_passager():
         return redirect("tableau_bord")
     return render(
