@@ -3,6 +3,17 @@
 import django.db.models.deletion
 from django.db import migrations, models
 
+from config.migration_helpers import assurer_schema_existant
+
+
+def reparer_schema_legacy(apps, schema_editor):
+    assurer_schema_existant(
+        apps,
+        schema_editor,
+        "reservations",
+        {"DemandeTrajet": ("ligne",)},
+    )
+
 
 class Migration(migrations.Migration):
 
@@ -13,10 +24,18 @@ class Migration(migrations.Migration):
         ('trajets', '0001_initial'),
     ]
 
-    operations = [
+    _state_operations = [
         migrations.AddField(
             model_name='demandetrajet',
             name='ligne',
             field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='demandes', to='trajets.ligne'),
         ),
+    ]
+
+    operations = [
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=_state_operations,
+        ),
+        migrations.RunPython(reparer_schema_legacy),
     ]

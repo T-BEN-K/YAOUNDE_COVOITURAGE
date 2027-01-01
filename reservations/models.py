@@ -60,6 +60,9 @@ class Paiement(models.Model):
     confirmation_conducteur = models.BooleanField(default=False)
     confirme_le = models.DateTimeField(null=True, blank=True)
 
+    class Meta:
+        db_table = "paiements_paiement"
+
     def __str__(self):
         return "Paiement enregistré" if self.confirme_le else "Aucun paiement enregistré"
 
@@ -90,6 +93,7 @@ class Incident(models.Model):
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        db_table = "incidents_incident"
         ordering = ["-cree_le"]
 
 
@@ -104,6 +108,7 @@ class Avis(models.Model):
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        db_table = "evaluations_avis"
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(note__gte=1) & models.Q(note__lte=5),
@@ -123,6 +128,7 @@ class EvaluationVehicule(models.Model):
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        db_table = "vehicules_evaluationvehicule"
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(note__gte=1) & models.Q(note__lte=5),

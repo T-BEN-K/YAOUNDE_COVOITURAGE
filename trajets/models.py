@@ -45,6 +45,7 @@ class Variante(models.Model):
         max_length=20,
         choices=Verification.choices,
         default=Verification.A_VERIFIER,
+        db_column="statut_verification",
     )
     source_reference = models.TextField(blank=True)
     etapes = models.ManyToManyField(

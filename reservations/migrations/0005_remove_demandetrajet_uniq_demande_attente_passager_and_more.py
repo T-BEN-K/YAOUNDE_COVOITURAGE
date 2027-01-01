@@ -2,19 +2,6 @@
 
 from django.db import migrations
 
-
-def supprimer_table_si_presente(apps, schema_editor):
-    with schema_editor.connection.cursor() as cursor:
-        tables = set(
-            schema_editor.connection.introspection.table_names(cursor)
-        )
-        table = "reservations_demandetrajet"
-        if table in tables:
-            cursor.execute(
-                f"DROP TABLE IF EXISTS {schema_editor.quote_name(table)}"
-            )
-
-
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -23,12 +10,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.SeparateDatabaseAndState(
-            database_operations=[
-                migrations.RunPython(
-                    supprimer_table_si_presente,
-                    migrations.RunPython.noop,
-                ),
-            ],
+            database_operations=[],
             state_operations=[
                 migrations.RemoveConstraint(
                     model_name='demandetrajet',

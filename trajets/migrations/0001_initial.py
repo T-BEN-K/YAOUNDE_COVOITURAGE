@@ -92,7 +92,7 @@ class Migration(migrations.Migration):
                 ('distance_totale', models.DecimalField(blank=True, decimal_places=2, max_digits=6, null=True)),
                 ('duree_estimee_minutes', models.PositiveIntegerField(blank=True, null=True)),
                 ('active', models.BooleanField(default=True)),
-                ('verification', models.CharField(choices=[('A_VERIFIER', 'À vérifier sur le terrain'), ('DEVOIR', 'Parcours cité dans le cahier')], default='A_VERIFIER', max_length=20)),
+                ('verification', models.CharField(choices=[('A_VERIFIER', 'À vérifier sur le terrain'), ('DEVOIR', 'Parcours cité dans le cahier')], db_column='statut_verification', default='A_VERIFIER', max_length=20)),
                 ('source_reference', models.TextField(blank=True)),
             ],
             options={

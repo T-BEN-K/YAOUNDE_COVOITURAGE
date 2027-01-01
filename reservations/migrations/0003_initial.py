@@ -4,6 +4,24 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
+from config.migration_helpers import assurer_schema_existant
+
+
+def reparer_schema_legacy(apps, schema_editor):
+    assurer_schema_existant(
+        apps,
+        schema_editor,
+        "reservations",
+        {
+            "DemandeTrajet": ("passager",),
+            "Incident": ("auteur", "reservation"),
+            "Reservation": ("passager", "trajet"),
+            "Paiement": ("reservation",),
+            "Avis": ("reservation",),
+        },
+        modeles_contraintes=("Reservation", "Avis"),
+    )
+
 
 class Migration(migrations.Migration):
 
@@ -15,7 +33,7 @@ class Migration(migrations.Migration):
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
-    operations = [
+    _state_operations = [
         migrations.AddField(
             model_name='demandetrajet',
             name='passager',
@@ -63,4 +81,12 @@ class Migration(migrations.Migration):
             model_name='avis',
             constraint=models.CheckConstraint(condition=models.Q(('note__gte', 1), ('note__lte', 5)), name='avis_note_1_a_5'),
         ),
+    ]
+
+    operations = [
+        migrations.SeparateDatabaseAndState(
+            database_operations=[],
+            state_operations=_state_operations,
+        ),
+        migrations.RunPython(reparer_schema_legacy),
     ]

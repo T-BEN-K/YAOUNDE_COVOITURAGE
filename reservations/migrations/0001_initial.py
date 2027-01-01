@@ -20,6 +20,9 @@ class Migration(migrations.Migration):
                 ('commentaire', models.TextField(blank=True)),
                 ('cree_le', models.DateTimeField(auto_now_add=True)),
             ],
+            options={
+                'db_table': 'evaluations_avis',
+            },
         ),
         migrations.CreateModel(
             name='DemandeTrajet',
@@ -43,6 +46,7 @@ class Migration(migrations.Migration):
                 ('cree_le', models.DateTimeField(auto_now_add=True)),
             ],
             options={
+                'db_table': 'incidents_incident',
                 'ordering': ['-cree_le'],
             },
         ),
@@ -55,6 +59,9 @@ class Migration(migrations.Migration):
                 ('confirmation_conducteur', models.BooleanField(default=False)),
                 ('confirme_le', models.DateTimeField(blank=True, null=True)),
             ],
+            options={
+                'db_table': 'paiements_paiement',
+            },
         ),
         migrations.CreateModel(
             name='Reservation',
