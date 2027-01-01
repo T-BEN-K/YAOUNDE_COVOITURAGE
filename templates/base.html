@@ -8,12 +8,14 @@
     <link rel="stylesheet" href="{% static 'css/styles.css' %}">
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Aller au contenu principal</a>
     <header class="site-header">
         <a class="brand" href="{% url 'accueil' %}">
             <span class="brand-mark">YC</span>
             <span>Yaoundé Covoiturage</span>
         </a>
-        <nav aria-label="Navigation principale">
+        <nav class="site-nav" aria-label="Navigation principale">
+            <a href="{% url 'rechercher_trajets' %}">Rechercher un trajet</a>
             {% if user.is_authenticated %}
                 {% if user.est_conducteur %}
                     <a href="{% url 'conducteur_dashboard' %}">Espace conducteur</a>
@@ -24,27 +26,30 @@
                     <a href="{% url 'admin_dashboard' %}">Administration</a>
                 {% endif %}
                 <a href="{% url 'profil' %}">Profil</a>
-                <form method="post" action="{% url 'deconnexion' %}">
+                <form class="nav-form" method="post" action="{% url 'deconnexion' %}">
                     {% csrf_token %}
                     <button class="link-button" type="submit">Déconnexion</button>
                 </form>
-            {% elif request.resolver_match.url_name != 'accueil' %}
-                {% if request.resolver_match.url_name != 'connexion' %}
+            {% else %}
+                {% if request.resolver_match.url_name != "connexion" %}
                     <a href="{% url 'connexion' %}">Connexion</a>
                 {% endif %}
-                {% if request.resolver_match.url_name != 'inscription' %}
+                {% if request.resolver_match.url_name != "inscription" %}
                     <a class="button button-small" href="{% url 'inscription' %}">Créer un compte</a>
                 {% endif %}
             {% endif %}
         </nav>
     </header>
-    <main>
+    <main id="main-content">
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags }}" role="status">{{ message }}</div>
+            <div
+                class="alert alert-{{ message.tags }}"
+                role="{% if message.tags == 'error' or message.tags == 'warning' %}alert{% else %}status{% endif %}"
+            >{{ message }}</div>
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
-    <footer>
+    <footer class="site-footer">
         <p>Application simple de covoiturage pour les lignes périurbaines de Yaoundé.</p>
     </footer>
 </body>

@@ -44,6 +44,13 @@ class SeedBaseTest(TestCase):
 
 
 class PageAccessTest(TestCase):
+    def test_accueil_expose_la_recherche_aux_visiteurs(self):
+        response = self.client.get(reverse("accueil"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, reverse("rechercher_trajets"))
+        self.assertContains(response, "Rechercher un trajet")
+
     def test_pages_publiques_sont_accessibles(self):
         for url_name in (
             "accueil",
@@ -131,6 +138,46 @@ class PageAccessTest(TestCase):
         )
         self.client.force_login(admin)
         self.assertEqual(self.client.get(reverse("admin_dashboard")).status_code, 200)
+
+
+class AdminUtilisateursPaginationTest(TestCase):
+    def setUp(self):
+        self.admin = Personne.objects.create_user(
+            username="admin-pagination",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.ADMINISTRATEUR,
+            is_staff=True,
+        )
+        self.client.force_login(self.admin)
+
+    def test_liste_utilisateurs_est_pagee_et_accepte_une_page_invalide(self):
+        for index in range(21):
+            Personne.objects.create_user(
+                username=f"compte-{index:02}",
+                password="Mot-de-passe-123!",
+                role=Personne.Role.PASSAGER,
+            )
+
+        premiere_page = self.client.get(reverse("admin_utilisateurs"))
+        self.assertEqual(premiere_page.status_code, 200)
+        self.assertEqual(
+            premiere_page.context["utilisateurs"].paginator.num_pages,
+            2,
+        )
+
+        seconde_page = self.client.get(
+            reverse("admin_utilisateurs"),
+            {"page": "2"},
+        )
+        self.assertContains(seconde_page, "compte-20")
+        self.assertNotContains(seconde_page, "compte-00")
+
+        page_invalide = self.client.get(
+            reverse("admin_utilisateurs"),
+            {"page": "pas-un-numero"},
+        )
+        self.assertEqual(page_invalide.status_code, 200)
+        self.assertEqual(page_invalide.context["utilisateurs"].number, 1)
 
 
 class AdminDashboardTest(TestCase):

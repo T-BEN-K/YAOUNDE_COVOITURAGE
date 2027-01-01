@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models.deletion import ProtectedError
 from django.forms import modelform_factory
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,10 +18,14 @@ from trajets.models import (
     VarianteEtape,
 )
 from utilisateurs.models import Personne
-from utilisateurs.services import synchroniser_profil_role
+from utilisateurs.services import role_modifiable, synchroniser_profil_role
 from vehicules.forms import AdminVehiculeForm
 from vehicules.models import Vehicule
 from .forms import AdminUtilisateurForm
+
+
+def _paginate(queryset, request, per_page=20):
+    return Paginator(queryset, per_page).get_page(request.GET.get("page"))
 
 
 def accueil(request):
@@ -50,11 +55,15 @@ def conducteur_dashboard(request):
         {
             "vehicules": Vehicule.objects.filter(conducteur=request.user),
             "trajets": Trajet.objects.filter(conducteur=request.user),
-            "reservations": Reservation.objects.filter(
-                trajet__conducteur=request.user,
-            )
-            .exclude(statut=Reservation.Statut.ANNULEE)
-            .select_related("passager", "trajet__ligne", "paiement"),
+            "reservations": _paginate(
+                Reservation.objects.filter(
+                    trajet__conducteur=request.user,
+                )
+                .exclude(statut=Reservation.Statut.ANNULEE)
+                .select_related("passager", "trajet__ligne", "paiement")
+                .order_by("-date_reservation", "-pk"),
+                request,
+            ),
             "disponibilites": Disponibilite.objects.filter(
                 conducteur=request.user,
                 active=True,
@@ -79,10 +88,15 @@ def passager_dashboard(request):
             )
             .select_related("trajet__ligne", "trajet__conducteur", "paiement")
             .first(),
-            "reservations_terminees": Reservation.objects.filter(
-                passager=request.user,
-                statut=Reservation.Statut.TERMINEE,
-            ).select_related("trajet__ligne"),
+            "reservations_terminees": _paginate(
+                Reservation.objects.filter(
+                    passager=request.user,
+                    statut=Reservation.Statut.TERMINEE,
+                )
+                .select_related("trajet__ligne")
+                .order_by("-trajet__depart_prevu", "-pk"),
+                request,
+            ),
         },
     )
 
@@ -107,7 +121,11 @@ def admin_incidents(request):
         .select_related("auteur", "reservation__trajet__ligne")
         .order_by("cree_le", "pk")
     )
-    return render(request, "gestion/admin_incidents.html", {"incidents": incidents})
+    return render(
+        request,
+        "gestion/admin_incidents.html",
+        {"incidents": _paginate(incidents, request)},
+    )
 
 
 @login_required
@@ -135,6 +153,9 @@ def admin_utilisateurs(request):
         if utilisateur_id
         else None
     )
+    if request.method == "POST" and utilisateur is None:
+        messages.error(request, "Sélectionnez un compte avant de l’enregistrer.")
+        return redirect("admin_utilisateurs")
 
     form_class = AdminUtilisateurForm
     if utilisateur and utilisateur.pk == request.user.pk:
@@ -143,17 +164,28 @@ def admin_utilisateurs(request):
             fields=("first_name", "last_name", "email", "telephone"),
         )
     if request.method == "POST":
+        ancien_role = utilisateur.role
         form = form_class(request.POST, instance=utilisateur)
         if form.is_valid():
             cible = form.save(commit=False)
-            if cible.role == Personne.Role.ADMINISTRATEUR:
-                cible.is_staff = True
-            elif cible.pk != request.user.pk:
-                cible.is_staff = False
-            cible.save()
-            synchroniser_profil_role(cible)
-            messages.success(request, "Compte enregistré.")
-            return redirect("admin_utilisateurs")
+            if (
+                cible.role != ancien_role
+                and not role_modifiable(utilisateur)
+            ):
+                form.add_error(
+                    "role",
+                    "Le rôle ne peut pas changer après la création de véhicules, "
+                    "disponibilités, trajets, réservations ou incidents.",
+                )
+            else:
+                if cible.role == Personne.Role.ADMINISTRATEUR:
+                    cible.is_staff = True
+                elif cible.pk != request.user.pk:
+                    cible.is_staff = False
+                cible.save()
+                synchroniser_profil_role(cible)
+                messages.success(request, "Compte enregistré.")
+                return redirect("admin_utilisateurs")
     else:
         form = form_class(instance=utilisateur) if utilisateur else None
 
@@ -161,7 +193,10 @@ def admin_utilisateurs(request):
         request,
         "gestion/admin_utilisateurs.html",
         {
-            "utilisateurs": Personne.objects.order_by("username"),
+            "utilisateurs": _paginate(
+                Personne.objects.order_by("username", "pk"),
+                request,
+            ),
             "utilisateur": utilisateur,
             "form": form,
         },
@@ -182,6 +217,12 @@ def admin_parametres(request, section):
         return redirect("admin_dashboard")
 
     model, form_class, active_field = configurations[section]
+    section_titles = {
+        "lignes": "Lignes",
+        "variantes": "Variantes",
+        "etapes": "Étapes",
+        "vehicules": "Véhicules",
+    }
     item_id = request.POST.get("item_id") or request.GET.get("item_id")
     item = get_object_or_404(model, pk=item_id) if item_id else None
 
@@ -226,13 +267,15 @@ def admin_parametres(request, section):
     elif section == "vehicules":
         queryset = queryset.select_related("conducteur")
 
+    items = _paginate(queryset.order_by("pk"), request)
     return render(
         request,
         "gestion/admin_parametres.html",
         {
             "section": section,
+            "section_title": section_titles[section],
             "form": form,
             "item": item,
-            "items": queryset,
+            "items": items,
         },
     )

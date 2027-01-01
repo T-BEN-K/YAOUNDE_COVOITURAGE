@@ -1,33 +1,56 @@
 {% extends "base.html" %}
 {% block title %}Gestion des utilisateurs{% endblock %}
 {% block content %}
-<section>
-    <span class="eyebrow">Administration</span><h1>Utilisateurs</h1>
-    <div class="grid grid-2">
-        <div class="card">
-            <h2>Liste</h2>
+<section class="admin-page">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Administration</span>
+            <h1>Utilisateurs</h1>
+            <p>Consultez les comptes et modifiez leurs informations ou leur rôle.</p>
+        </div>
+        <a class="button button-secondary" href="{% url 'admin_dashboard' %}">Retour à l’administration</a>
+    </div>
+    <div class="grid {% if utilisateur %}grid-2{% endif %}">
+        <article class="card">
+            <div class="card-heading">
+                <h2>Comptes</h2>
+                <span class="status-badge">
+                    {{ utilisateurs.paginator.count }}
+                    {% if utilisateurs.paginator.count == 1 %}compte{% else %}comptes{% endif %}
+                </span>
+            </div>
             {% for compte in utilisateurs %}
                 <div class="list-row">
                     <div>
                         <strong>{{ compte.username }}</strong>
-                        <span>{{ compte.get_role_display }} · {% if compte.is_active %}Actif{% else %}Inactif{% endif %}</span>
+                        <span>{{ compte.get_role_display }}</span>
                     </div>
                     <div class="user-actions">
-                        <a href="{% url 'admin_utilisateurs' %}?utilisateur_id={{ compte.pk }}">Modifier</a>
+                        {% if compte.is_active %}
+                            <span class="status-badge status-active">Actif</span>
+                        {% else %}
+                            <span class="status-badge status-inactive">Inactif</span>
+                        {% endif %}
+                        <a class="button button-small button-secondary" href="{% url 'admin_utilisateurs' %}?utilisateur_id={{ compte.pk }}&page={{ utilisateurs.number }}">Modifier</a>
                     </div>
                 </div>
+            {% empty %}
+                <p class="empty-state">Aucun compte enregistré.</p>
             {% endfor %}
-        </div>
+            {% include "includes/pagination.html" with page_obj=utilisateurs selected_id=utilisateur.pk selected_key="utilisateur_id" %}
+        </article>
         {% if utilisateur %}
-            <div class="card">
-                <h2>Modifier {{ utilisateur.username }}</h2>
+            <article class="card">
+                <h2>Modifier le compte</h2>
+                <p class="admin-meta">Compte : {{ utilisateur.username }}</p>
                 <form method="post">
                     {% csrf_token %}
                     <input type="hidden" name="utilisateur_id" value="{{ utilisateur.pk }}">
                     {{ form.as_p }}
                     <button type="submit">Enregistrer</button>
                 </form>
-            </div>
+                <p><a href="{% url 'admin_utilisateurs' %}?page={{ utilisateurs.number }}">Retour à la liste</a></p>
+            </article>
         {% endif %}
     </div>
 </section>

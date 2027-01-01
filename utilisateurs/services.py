@@ -1,6 +1,19 @@
 from .models import Conducteur, Passager, Personne
 
 
+def role_modifiable(user):
+    return not any(
+        relation.exists()
+        for relation in (
+            user.vehicules,
+            user.disponibilites,
+            user.trajets,
+            user.reservations,
+            user.incidents,
+        )
+    )
+
+
 def synchroniser_profil_role(user):
     if user.role == Personne.Role.CONDUCTEUR:
         Conducteur.objects.get_or_create(personne_ptr=user)

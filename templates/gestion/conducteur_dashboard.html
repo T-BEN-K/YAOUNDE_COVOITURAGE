@@ -25,11 +25,14 @@
         <div class="alert alert-info">Ajoutez d’abord un véhicule pour déclarer vos disponibilités et publier un trajet.</div>
     {% endif %}
     <article class="card">
-        <h2>Prochaines disponibilités</h2>
+        <div class="card-heading">
+            <h2>Prochaines disponibilités</h2>
+            <span class="status-badge">{{ disponibilites|length }}</span>
+        </div>
         {% for disponibilite in disponibilites %}
             <p>{{ disponibilite.ligne.nom }} · {{ disponibilite.depart_prevu|date:"d/m/Y à H:i" }} · {{ disponibilite.vehicule }}</p>
         {% empty %}
-            <p>Aucune disponibilité future.</p>
+            <p class="empty-state">Aucune disponibilité future.</p>
         {% endfor %}
     </article>
     <div class="grid grid-2">
@@ -37,15 +40,15 @@
             <h2>Mes véhicules</h2>
             {% for vehicule in vehicules %}
                 <p>{{ vehicule }}</p>
-            {% empty %}<p>Aucun véhicule.</p>{% endfor %}
-            <a href="{% url 'mes_vehicules' %}">Gérer mes véhicules</a>
+            {% empty %}<p class="empty-state">Aucun véhicule.</p>{% endfor %}
+            <a class="button button-secondary" href="{% url 'mes_vehicules' %}">Gérer mes véhicules</a>
         </article>
         <article class="card">
             <h2>Mes trajets</h2>
             {% for trajet in trajets|slice:":5" %}
                 <p>{{ trajet }} · {{ trajet.places_disponibles }} place(s) restante(s)</p>
             {% empty %}
-                <p>Aucun trajet publié.</p>
+                <p class="empty-state">Aucun trajet publié.</p>
             {% endfor %}
         </article>
     </div>
@@ -67,12 +70,13 @@
                     {% if not reservation.paiement.confirmation_conducteur %}
                         <form method="post" action="{% url 'confirmer_paiement' reservation.pk %}">
                             {% csrf_token %}
-                            <button type="submit">Confirmer le paiement</button>
+                            <button class="button-secondary" type="submit">Confirmer le paiement</button>
                         </form>
                     {% endif %}
                 </div>
             </div>
-        {% empty %}<p>Aucune réservation.</p>{% endfor %}
+        {% empty %}<p class="empty-state">Aucune réservation reçue.</p>{% endfor %}
+        {% include "includes/pagination.html" with page_obj=reservations %}
     </article>
 </section>
 {% endblock %}

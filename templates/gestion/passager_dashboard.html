@@ -13,31 +13,36 @@
     {% if reservation_active %}
         <div class="grid grid-2">
             <article class="card">
-                <span class="eyebrow">Votre trajet</span>
+                <div class="card-heading">
+                    <span class="eyebrow">Votre trajet</span>
+                    <span class="status-badge">{{ reservation_active.get_statut_display }}</span>
+                </div>
                 <h2>{{ reservation_active.trajet.ligne.nom }}</h2>
                 <p>{{ reservation_active.trajet.get_sens_display }}</p>
                 <p>{{ reservation_active.trajet.depart_prevu|date:"d/m/Y à H:i" }}</p>
-                <p>Réservation {{ reservation_active.get_statut_display }} · position {{ reservation_active.ordre_arrivee }}</p>
+                <p>Position dans la réservation : {{ reservation_active.ordre_arrivee }}</p>
             </article>
             <article class="card">
                 <h2>Actions</h2>
-                {% if not reservation_active.confirmation_passager %}
+                <div class="dashboard-actions">
+                    {% if not reservation_active.confirmation_passager %}
                     <form method="post" action="{% url 'confirmer_prise' reservation_active.pk %}">
                         {% csrf_token %}
                         <button type="submit">Confirmer ma prise en charge</button>
                     </form>
-                {% endif %}
-                {% if not reservation_active.paiement.confirmation_passager %}
+                    {% endif %}
+                    {% if not reservation_active.paiement.confirmation_passager %}
                     <form method="post" action="{% url 'confirmer_paiement' reservation_active.pk %}">
                         {% csrf_token %}
-                        <button type="submit">Confirmer le paiement</button>
+                        <button class="button-secondary" type="submit">Confirmer le paiement</button>
                     </form>
-                {% endif %}
-                <a href="{% url 'signaler_incident' reservation_active.pk %}">Signaler un incident</a>
+                    {% endif %}
+                    <a class="button button-secondary" href="{% url 'signaler_incident' reservation_active.pk %}">Signaler un incident</a>
+                </div>
             </article>
         </div>
     {% else %}
-        <article class="card">
+        <article class="card empty-state">
             <h2>Aucune réservation active</h2>
             <p>Recherchez un trajet disponible pour commencer.</p>
         </article>
@@ -49,10 +54,11 @@
                 <article class="card">
                     <h3>{{ reservation.trajet.ligne.nom }}</h3>
                     <p>{{ reservation.trajet.depart_prevu|date:"d/m/Y" }}</p>
-                    <a href="{% url 'evaluer' reservation.pk %}">Évaluer le trajet</a>
+                    <a class="button button-secondary" href="{% url 'evaluer' reservation.pk %}">Évaluer le trajet</a>
                 </article>
             {% endfor %}
         </div>
+        {% include "includes/pagination.html" with page_obj=reservations_terminees %}
     {% endif %}
 </section>
 {% endblock %}

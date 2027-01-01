@@ -1,21 +1,28 @@
 {% extends "base.html" %}
 {% block title %}Mes véhicules{% endblock %}
 {% block content %}
-<section>
+<section class="page-shell">
     <div class="section-heading">
-        <div><span class="eyebrow">Conducteur</span><h1>Mes véhicules</h1></div>
+        <div>
+            <span class="eyebrow">Conducteur</span>
+            <h1>Mes véhicules</h1>
+            <p>Consultez et mettez à jour les véhicules associés à votre compte.</p>
+        </div>
         <a class="button" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule</a>
     </div>
     <div class="grid grid-3">
         {% for vehicule in vehicules %}
             <article class="card">
                 <h2>{{ vehicule.marque }} {{ vehicule.modele }}</h2>
-                <p>{{ vehicule.immatriculation }}</p>
-                <p>{{ vehicule.capacite_max }} places</p>
-                <a href="{% url 'modifier_vehicule' vehicule.pk %}">Modifier</a>
+                <p>Immatriculation : {{ vehicule.immatriculation }}</p>
+                <p>Capacité : {{ vehicule.capacite_max }} places</p>
+                <a class="button button-secondary" href="{% url 'modifier_vehicule' vehicule.pk %}">Modifier</a>
             </article>
         {% empty %}
-            <p>Aucun véhicule enregistré.</p>
+            <div class="empty-state">
+                <h2>Aucun véhicule enregistré</h2>
+                <p>Ajoutez un véhicule pour pouvoir déclarer vos disponibilités.</p>
+            </div>
         {% endfor %}
     </div>
 </section>

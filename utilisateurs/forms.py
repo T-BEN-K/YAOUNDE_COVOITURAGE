@@ -30,11 +30,13 @@ class InscriptionForm(UserCreationForm):
 
 class ConnexionForm(AuthenticationForm):
     username = forms.CharField(
+        label="Nom d'utilisateur",
         widget=forms.TextInput(
             attrs={"placeholder": "Nom d'utilisateur", "autocomplete": "username"},
         ),
     )
     password = forms.CharField(
+        label="Mot de passe",
         widget=forms.PasswordInput(
             attrs={"placeholder": "Mot de passe", "autocomplete": "current-password"},
         ),

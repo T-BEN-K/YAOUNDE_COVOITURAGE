@@ -1,50 +1,74 @@
 {% extends "base.html" %}
-{% block title %}Administration — {{ section }}{% endblock %}
+{% block title %}Administration — {{ section_title }}{% endblock %}
 {% block content %}
-<section>
-    <span class="eyebrow">Administration</span>
-    <h1>{{ section|title }}</h1>
+<section class="admin-page">
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Administration</span>
+            <h1>{{ section_title }}</h1>
+            <p>Gérez les éléments utilisés pour organiser les trajets.</p>
+        </div>
+        <a class="button button-secondary" href="{% url 'admin_dashboard' %}">Retour à l’administration</a>
+    </div>
     <div class="grid grid-2">
-        <div class="card">
-            <h2>{% if item %}Modifier{% else %}Ajouter{% endif %}</h2>
+        <article class="card">
+            <h2>{% if item %}Modifier l’élément{% else %}Ajouter un élément{% endif %}</h2>
             <form method="post">
                 {% csrf_token %}
                 {% if item %}<input type="hidden" name="item_id" value="{{ item.pk }}">{% endif %}
                 {{ form.as_p }}
                 <button type="submit">Enregistrer</button>
             </form>
-        </div>
-        <div class="card">
-            <h2>Éléments enregistrés</h2>
+            {% if item %}
+                <p><a href="{% url 'admin_parametres' section %}?page={{ items.number }}">Annuler la modification</a></p>
+            {% endif %}
+        </article>
+        <article class="card">
+            <div class="card-heading">
+                <h2>Éléments enregistrés</h2>
+                <span class="status-badge">{{ items.paginator.count }} éléments</span>
+            </div>
             {% for element in items %}
                 <div class="list-row">
                     <div><strong>{{ element }}</strong></div>
-                    <div>
-                        <a href="{% url 'admin_parametres' section %}?item_id={{ element.pk }}">Modifier</a>
+                    <div class="list-actions">
+                        <a href="{% url 'admin_parametres' section %}?item_id={{ element.pk }}&page={{ items.number }}">Modifier</a>
                         {% if section == "lignes" or section == "variantes" %}
                             <form method="post">
                                 {% csrf_token %}
                                 <input type="hidden" name="item_id" value="{{ element.pk }}">
                                 <input type="hidden" name="action" value="toggle">
                                 <button class="link-button" type="submit">
-                                    {% if element.active or element.actif %}Désactiver{% else %}Activer{% endif %}
+                                    {% if element.active or element.actif %}
+                                        Désactiver
+                                    {% else %}
+                                        Activer
+                                    {% endif %}
                                 </button>
                             </form>
                         {% endif %}
+                        {% if section == "lignes" or section == "variantes" %}
+                            {% if element.active or element.actif %}
+                                <span class="status-badge status-active">Actif</span>
+                            {% else %}
+                                <span class="status-badge status-inactive">Inactif</span>
+                            {% endif %}
+                        {% endif %}
                         {% if section == "variantes" or section == "etapes" or section == "vehicules" %}
-                            <form method="post">
+                            <form method="post" onsubmit="return confirm('Supprimer cet élément ? Cette action est définitive.');">
                                 {% csrf_token %}
                                 <input type="hidden" name="item_id" value="{{ element.pk }}">
                                 <input type="hidden" name="action" value="delete">
-                                <button class="link-button danger" type="submit">Supprimer</button>
+                                <button class="link-button danger" type="submit" aria-label="Supprimer {{ element }}">Supprimer</button>
                             </form>
                         {% endif %}
                     </div>
                 </div>
             {% empty %}
-                <p>Aucun élément.</p>
+                <p class="empty-state">Aucun élément enregistré.</p>
             {% endfor %}
-        </div>
+            {% include "includes/pagination.html" with page_obj=items selected_id=item.pk selected_key="item_id" %}
+        </article>
     </div>
 </section>
 {% endblock %}

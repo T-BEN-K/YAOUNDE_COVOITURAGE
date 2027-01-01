@@ -36,11 +36,12 @@
                 </form>
             </article>
         {% empty %}
-            <div class="card admin-empty">
+            <div class="card admin-empty empty-state">
                 <h2>Aucun incident en attente</h2>
                 <p>Les nouveaux signalements apparaîtront ici.</p>
             </div>
         {% endfor %}
     </div>
+    {% include "includes/pagination.html" with page_obj=incidents %}
 </section>
 {% endblock %}

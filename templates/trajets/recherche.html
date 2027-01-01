@@ -2,7 +2,13 @@
 {% block title %}Rechercher un trajet{% endblock %}
 {% block content %}
 <section class="page-shell">
-    <div class="section-heading"><div><span class="eyebrow">Trajets disponibles</span><h1>Rechercher</h1></div></div>
+    <div class="section-heading">
+        <div>
+            <span class="eyebrow">Trajets disponibles</span>
+            <h1>Rechercher un trajet</h1>
+            <p>Filtrez les départs par ligne, direction ou date.</p>
+        </div>
+    </div>
     <form method="get" class="filters">
         <label>
             Ligne
@@ -31,10 +37,15 @@
     <div class="grid grid-3">
         {% for trajet in trajets %}
             <article class="card">
-                <span class="eyebrow">{{ trajet.get_sens_display }}</span>
+                <div class="card-heading">
+                    <span class="eyebrow">{{ trajet.get_sens_display }}</span>
+                    <span class="status-badge">
+                        {% if trajet.places_disponibles == 1 %}1 place{% else %}{{ trajet.places_disponibles }} places{% endif %}
+                    </span>
+                </div>
                 <h2>{{ trajet.ligne.nom }}</h2>
                 <p>{{ trajet.variante.nom }}</p>
-                <p>{{ trajet.depart_prevu|date:"d/m/Y à H:i" }} · {{ trajet.places_disponibles }} place(s) disponible(s)</p>
+                <p>Départ : {{ trajet.depart_prevu|date:"d/m/Y à H:i" }}</p>
                 <p><strong>{{ trajet.obtenir_prix }} FCFA</strong></p>
                 {% if user.is_authenticated and user.est_passager %}
                     <a class="button" href="{% url 'reserver' trajet.pk %}">Réserver</a>
@@ -43,7 +54,10 @@
                 {% endif %}
             </article>
         {% empty %}
-            <p>Aucun trajet disponible pour ces critères.</p>
+            <div class="empty-state">
+                <h2>Aucun trajet trouvé</h2>
+                <p>Essayez d’autres critères ou revenez plus tard.</p>
+            </div>
         {% endfor %}
     </div>
 </section>

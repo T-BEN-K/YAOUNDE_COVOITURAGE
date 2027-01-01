@@ -6,7 +6,10 @@ from django.test import TestCase
 from django.urls import reverse
 
 from gestion.forms import AdminUtilisateurForm
+from .forms import ConnexionForm
 from .models import Conducteur, Passager, Personne
+from .services import role_modifiable
+from vehicules.models import Vehicule
 
 
 class AdministrationUtilisateurTest(TestCase):
@@ -47,6 +50,50 @@ class AdministrationUtilisateurTest(TestCase):
 
     def test_formulaire_admin_ne_modifie_pas_is_active(self):
         self.assertNotIn("is_active", AdminUtilisateurForm().fields)
+
+    def test_role_d_un_conducteur_avec_vehicule_ne_peut_pas_changer(self):
+        conducteur = Personne.objects.create_user(
+            username="conducteur-avec-vehicule",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        Vehicule.objects.create(
+            conducteur=conducteur,
+            marque="Toyota",
+            modele="Corolla",
+            couleur="Blanche",
+            immatriculation="LT-GARDE",
+            capacite_max=4,
+        )
+        self.assertEqual(conducteur.vehicules.count(), 1)
+        self.assertFalse(role_modifiable(conducteur))
+        self.client.force_login(self.admin)
+
+        response = self.client.post(
+            reverse("admin_utilisateurs"),
+            {
+                "utilisateur_id": conducteur.pk,
+                "first_name": conducteur.first_name,
+                "last_name": conducteur.last_name,
+                "email": conducteur.email,
+                "telephone": conducteur.telephone or "",
+                "role": Personne.Role.PASSAGER,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("role", response.context["form"].errors)
+        conducteur.refresh_from_db()
+        self.assertEqual(conducteur.role, Personne.Role.CONDUCTEUR)
+
+
+class ConnexionFormTest(TestCase):
+    def test_libelles_de_connexion_sont_en_francais(self):
+        response = self.client.get(reverse("connexion"))
+
+        self.assertEqual(ConnexionForm().fields["password"].label, "Mot de passe")
+        self.assertContains(response, "Mot de passe")
+        self.assertNotContains(response, "Password")
 
 
 class EnsureAdminTest(TestCase):
