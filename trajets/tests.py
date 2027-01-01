@@ -89,6 +89,13 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
             migration_apps = MigrationExecutor(connection).loader.project_state(
                 [("trajets", "0002_initial")],
             ).apps
+            TrajetHistorique = migration_apps.get_model("trajets", "Trajet")
+            with connection.schema_editor() as schema_editor:
+                for nom_champ in ("sens", "prix"):
+                    schema_editor.remove_field(
+                        TrajetHistorique,
+                        TrajetHistorique._meta.get_field(nom_champ),
+                    )
             with connection.schema_editor() as schema_editor:
                 migration.reparer_schema_legacy(migration_apps, schema_editor)
 
@@ -104,6 +111,15 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
                 VarianteEtape.objects.filter(variante=variante_1).count(),
                 2,
             )
+            with connection.cursor() as cursor:
+                colonnes_trajet = {
+                    colonne.name
+                    for colonne in connection.introspection.get_table_description(
+                        cursor,
+                        Trajet._meta.db_table,
+                    )
+                }
+            self.assertTrue({"sens", "prix"}.issubset(colonnes_trajet))
         finally:
             VarianteEtape.objects.filter(variante__ligne=ligne).delete()
             Etape.objects.filter(ligne=ligne).delete()

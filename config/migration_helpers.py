@@ -102,3 +102,31 @@ def _a_unicite_sur_colonnes(contraintes, colonnes):
         and set(contrainte.get("columns") or ()) == attendues
         for contrainte in contraintes.values()
     )
+
+
+def rendre_colonnes_legacy_nullables(schema_editor, colonnes_par_table):
+    connection = schema_editor.connection
+    with connection.cursor() as cursor:
+        tables = set(connection.introspection.table_names(cursor))
+        for table, noms_colonnes in colonnes_par_table.items():
+            if table not in tables:
+                continue
+            description = connection.introspection.get_table_description(
+                cursor,
+                table,
+            )
+            colonnes = {colonne.name: colonne for colonne in description}
+            for nom_colonne in noms_colonnes:
+                colonne = colonnes.get(nom_colonne)
+                if colonne is None or colonne.null_ok:
+                    continue
+                if connection.vendor != "postgresql":
+                    raise RuntimeError(
+                        f"Impossible de rendre {table}.{nom_colonne} nullable "
+                        f"sur le moteur {connection.vendor}."
+                    )
+                cursor.execute(
+                    f"ALTER TABLE {schema_editor.quote_name(table)} "
+                    f"ALTER COLUMN {schema_editor.quote_name(nom_colonne)} "
+                    "DROP NOT NULL"
+                )

@@ -2,6 +2,8 @@ import copy
 
 from django.db import migrations
 
+from config.migration_helpers import rendre_colonnes_legacy_nullables
+
 
 def reparer_lignes_et_verification(apps, schema_editor):
     Ligne = apps.get_model("trajets", "Ligne")
@@ -23,40 +25,62 @@ def reparer_lignes_et_verification(apps, schema_editor):
             )
         }
 
-    nouveaux_champs = []
+    champs_a_rendre_obligatoires = []
     for nom_champ in ("origine", "destination"):
         champ = Ligne._meta.get_field(nom_champ)
-        if champ.column in colonnes:
-            continue
-        champ_nullable = copy.copy(champ)
-        champ_nullable.null = True
-        schema_editor.add_field(Ligne, champ_nullable)
-        nouveaux_champs.append((champ_nullable, champ))
-        colonnes.add(champ.column)
+        if champ.column not in colonnes:
+            champ_nullable = copy.copy(champ)
+            champ_nullable.null = True
+            schema_editor.add_field(Ligne, champ_nullable)
+            colonnes.add(champ.column)
+            champs_a_rendre_obligatoires.append((champ_nullable, champ))
+        else:
+            with connection.cursor() as cursor:
+                description = connection.introspection.get_table_description(
+                    cursor,
+                    table,
+                )
+            colonne = next(col for col in description if col.name == champ.column)
+            if colonne.null_ok:
+                champ_nullable = copy.copy(champ)
+                champ_nullable.null = True
+                champs_a_rendre_obligatoires.append((champ_nullable, champ))
 
-    if nouveaux_champs:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT id, nom, {schema_editor.quote_name('origine')}, "
+            f"{schema_editor.quote_name('destination')} "
+            f"FROM {schema_editor.quote_name(table)}"
+        )
+        for ligne_id, nom, origine_actuelle, destination_actuelle in cursor.fetchall():
+            origine, destination = _extraire_extremites(nom)
+            mises_a_jour = []
+            valeurs = []
+            if not origine_actuelle:
+                mises_a_jour.append(
+                    f"{schema_editor.quote_name('origine')} = %s"
+                )
+                valeurs.append(origine)
+            if not destination_actuelle:
+                mises_a_jour.append(
+                    f"{schema_editor.quote_name('destination')} = %s"
+                )
+                valeurs.append(destination)
+            if mises_a_jour:
+                cursor.execute(
+                    f"UPDATE {schema_editor.quote_name(table)} SET "
+                    f"{', '.join(mises_a_jour)} WHERE id = %s",
+                    [*valeurs, ligne_id],
+                )
+
+    for champ_nullable, champ in champs_a_rendre_obligatoires:
         with connection.cursor() as cursor:
-            cursor.execute(
-                f"SELECT id, nom FROM {schema_editor.quote_name(table)}"
+            description = connection.introspection.get_table_description(
+                cursor,
+                table,
             )
-            for ligne_id, nom in cursor.fetchall():
-                if "origine" in {field.name for _, field in nouveaux_champs}:
-                    origine, _ = _extraire_extremites(nom)
-                    cursor.execute(
-                        f"UPDATE {schema_editor.quote_name(table)} "
-                        f"SET {schema_editor.quote_name('origine')} = %s "
-                        "WHERE id = %s",
-                        [origine, ligne_id],
-                    )
-                if "destination" in {field.name for _, field in nouveaux_champs}:
-                    _, destination = _extraire_extremites(nom)
-                    cursor.execute(
-                        f"UPDATE {schema_editor.quote_name(table)} "
-                        f"SET {schema_editor.quote_name('destination')} = %s "
-                        "WHERE id = %s",
-                        [destination, ligne_id],
-                    )
-        for champ_nullable, champ in nouveaux_champs:
+        colonne = next(col for col in description if col.name == champ.column)
+        if colonne.null_ok:
             schema_editor.alter_field(Ligne, champ_nullable, champ)
 
     variante_table = Variante._meta.db_table
@@ -79,6 +103,18 @@ def reparer_lignes_et_verification(apps, schema_editor):
             ["A_VERIFIER", "AXE_OFFICIEL", "CARTOGRAPHIE"],
         )
 
+    rendre_colonnes_legacy_nullables(
+        schema_editor,
+        {
+            "trajets_ligne": (
+                "duree_embarquement_minutes",
+                "duree_estimee_minutes",
+            ),
+            "trajets_etape": ("ordre",),
+            "trajets_disponibilite": ("rang_file",),
+        },
+    )
+
 
 def _extraire_extremites(nom):
     separateur = " ↔ "
@@ -89,6 +125,8 @@ def _extraire_extremites(nom):
 
 
 class Migration(migrations.Migration):
+
+    atomic = False
 
     dependencies = [
         ("trajets", "0004_remove_ligne_description_remove_variante_duree_estimee_minutes"),

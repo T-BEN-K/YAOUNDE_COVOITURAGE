@@ -12,7 +12,14 @@ def reparer_schema_legacy(apps, schema_editor):
     champs_par_modele = {
         "Disponibilite": ("conducteur", "vehicule", "ligne"),
         "Etape": ("ligne",),
-        "Trajet": ("conducteur", "ligne", "vehicule", "variante"),
+        "Trajet": (
+            "conducteur",
+            "ligne",
+            "vehicule",
+            "variante",
+            "sens",
+            "prix",
+        ),
         "Variante": ("ligne", "etapes"),
         "VarianteEtape": ("etape", "variante"),
     }

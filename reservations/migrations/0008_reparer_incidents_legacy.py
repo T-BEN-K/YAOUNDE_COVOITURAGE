@@ -23,30 +23,29 @@ def reparer_incidents_legacy(apps, schema_editor):
         }
 
     description = Incident._meta.get_field("description")
-    description_ajoutee = description.column not in colonnes
-    traite = Incident._meta.get_field("traite")
-    traite_a_migrer = traite.column not in colonnes
-    if description_ajoutee:
+    if description.column not in colonnes:
         champ_nullable = copy.copy(description)
         champ_nullable.null = True
         schema_editor.add_field(Incident, champ_nullable)
-        with connection.cursor() as cursor:
-            colonnes = {
-                colonne.name
-                for colonne in connection.introspection.get_table_description(
-                    cursor,
-                    table,
-                )
-            }
-            if not {"motif", "explication"}.issubset(colonnes):
-                raise RuntimeError(
-                    "Les champs historiques du signalement sont absents."
-                )
+
+    with connection.cursor() as cursor:
+        colonnes = {
+            colonne.name
+            for colonne in connection.introspection.get_table_description(
+                cursor,
+                table,
+            )
+        }
+        sources_description = {"motif", "explication"}.issubset(colonnes)
+        if sources_description:
             cursor.execute(
-                f"SELECT id, motif, explication "
+                f"SELECT id, motif, explication, "
+                f"{schema_editor.quote_name(description.column)} "
                 f"FROM {schema_editor.quote_name(table)}"
             )
-            for incident_id, motif, explication in cursor.fetchall():
+            for incident_id, motif, explication, description_existante in cursor.fetchall():
+                if description_existante:
+                    continue
                 texte = "\n\n".join(
                     partie.strip()
                     for partie in (motif or "", explication or "")
@@ -58,21 +57,39 @@ def reparer_incidents_legacy(apps, schema_editor):
                     "WHERE id = %s",
                     [texte, incident_id],
                 )
+
+    with connection.cursor() as cursor:
+        description_colonne = next(
+            colonne
+            for colonne in connection.introspection.get_table_description(
+                cursor,
+                table,
+            )
+            if colonne.name == description.column
+        )
+    if description_colonne.null_ok and not sources_description:
+        raise RuntimeError(
+            "Les champs historiques du signalement sont absents."
+        )
+    if description_colonne.null_ok:
+        champ_nullable = copy.copy(description)
+        champ_nullable.null = True
         schema_editor.alter_field(Incident, champ_nullable, description)
 
-    if traite_a_migrer:
-        if traite.column not in colonnes:
-            schema_editor.add_field(Incident, traite)
-        with connection.cursor() as cursor:
-            colonnes = {
-                colonne.name
-                for colonne in connection.introspection.get_table_description(
-                    cursor,
-                    table,
-                )
-            }
-            if "etat" not in colonnes:
-                raise RuntimeError("L’état historique des signalements est absent.")
+    traite = Incident._meta.get_field("traite")
+    traite_ajoute = traite.column not in colonnes
+    if traite_ajoute:
+        schema_editor.add_field(Incident, traite)
+
+    with connection.cursor() as cursor:
+        colonnes = {
+            colonne.name
+            for colonne in connection.introspection.get_table_description(
+                cursor,
+                table,
+            )
+        }
+        if "etat" in colonnes:
             cursor.execute(
                 f"SELECT id, etat FROM {schema_editor.quote_name(table)}"
             )
@@ -83,9 +100,13 @@ def reparer_incidents_legacy(apps, schema_editor):
                     "WHERE id = %s",
                     [etat in {"RESOLU", "REJETE"}, incident_id],
                 )
+        elif traite_ajoute:
+            raise RuntimeError("L’état historique des signalements est absent.")
 
 
 class Migration(migrations.Migration):
+
+    atomic = False
 
     dependencies = [
         ("reservations", "0007_remove_reservation_fin_passager"),
