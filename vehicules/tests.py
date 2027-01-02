@@ -16,10 +16,10 @@ class CategorieVehiculeTest(TestCase):
         cas = (
             ((1, 1, 1, 1), Vehicule.Categorie.ECO),
             ((1, 1, 2, 2), Vehicule.Categorie.ECO),
-            ((1, 2, 2, 2), Vehicule.Categorie.CONFORT),
-            ((2, 2, 3, 3), Vehicule.Categorie.CONFORT),
-            ((2, 3, 3, 3), Vehicule.Categorie.CONFORT_PLUS),
-            ((3, 3, 3, 4), Vehicule.Categorie.CONFORT_PLUS),
+            ((1, 2, 2, 2), Vehicule.Categorie.ECO_PLUS),
+            ((2, 2, 3, 3), Vehicule.Categorie.ECO_PLUS),
+            ((2, 3, 3, 3), Vehicule.Categorie.ECO_PLUS),
+            ((3, 3, 3, 4), Vehicule.Categorie.ECO_PLUS),
             ((3, 3, 4, 4), Vehicule.Categorie.PRESTIGE),
             ((4, 4, 4, 4), Vehicule.Categorie.PRESTIGE),
         )

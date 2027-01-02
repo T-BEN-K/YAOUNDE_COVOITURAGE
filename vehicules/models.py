@@ -30,8 +30,7 @@ class Vehicule(models.Model):
 
     class Categorie(models.TextChoices):
         ECO = "ECO", "ECO"
-        CONFORT = "CONFORT", "CONFORT"
-        CONFORT_PLUS = "CONFORT_PLUS", "CONFORT PLUS"
+        ECO_PLUS = "ECO_PLUS", "ECO+"
         PRESTIGE = "PRESTIGE", "PRESTIGE"
 
     conducteur = models.ForeignKey(
@@ -90,10 +89,8 @@ class Vehicule(models.Model):
             return None
         if score <= 6:
             return self.Categorie.ECO
-        if score <= 10:
-            return self.Categorie.CONFORT
         if score <= 13:
-            return self.Categorie.CONFORT_PLUS
+            return self.Categorie.ECO_PLUS
         return self.Categorie.PRESTIGE
 
     @property

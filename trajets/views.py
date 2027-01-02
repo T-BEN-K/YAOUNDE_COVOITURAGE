@@ -64,8 +64,7 @@ def rechercher_trajets(request):
         trajets = trajets.annotate(score_confort=score)
         plages_score = {
             Vehicule.Categorie.ECO: (4, 6),
-            Vehicule.Categorie.CONFORT: (7, 10),
-            Vehicule.Categorie.CONFORT_PLUS: (11, 13),
+            Vehicule.Categorie.ECO_PLUS: (7, 13),
             Vehicule.Categorie.PRESTIGE: (14, 16),
         }
         minimum, maximum = plages_score[selected_categorie]

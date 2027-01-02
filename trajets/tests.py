@@ -477,6 +477,83 @@ class TrajetFormTest(TestCase):
 
 
 class TrajetSearchTest(TestCase):
+    def test_recherche_filtre_effectivement_par_date_de_depart(self):
+        conducteur = Personne.objects.create_user(
+            username="conducteur-recherche-date",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        vehicule = Vehicule.objects.create(
+            conducteur=conducteur,
+            marque="Toyota",
+            modele="Corolla",
+            couleur="Blanche",
+            immatriculation="LT-DATE-SEARCH",
+            capacite_max=4,
+            etat_general=Vehicule.EtatGeneral.BON,
+            proprete_interieure=Vehicule.Proprete.CORRECT,
+            etat_sieges=Vehicule.EtatSieges.CORRECT,
+            niveau_confort=Vehicule.NiveauConfort.SATISFAISANT,
+        )
+        ligne = Ligne.objects.create(
+            nom="Ligne recherche date",
+            origine="Origine",
+            destination="Destination",
+        )
+        variante = Variante.objects.create(
+            ligne=ligne,
+            nom="Variante recherche date",
+            tarif=1000,
+            duree_estimee_minutes=60,
+        )
+        date_recherchee = timezone.localdate() + timedelta(days=2)
+        trajets_attendus = []
+        for decalage in (0, 1):
+            depart = timezone.make_aware(
+                datetime.combine(
+                    date_recherchee + timedelta(days=decalage),
+                    datetime.min.time(),
+                )
+                + timedelta(hours=9),
+            )
+            trajets_attendus.append(
+                Trajet.objects.create(
+                    conducteur=conducteur,
+                    vehicule=vehicule,
+                    ligne=ligne,
+                    variante=variante,
+                    depart_prevu=depart,
+                    echeance=depart + timedelta(hours=1),
+                    places_disponibles=4,
+                    prix=1000,
+                ),
+            )
+
+        response = self.client.get(
+            reverse("rechercher_trajets"),
+            {"date": date_recherchee.isoformat()},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["trajets"]), trajets_attendus[:1])
+
+    def test_recherche_garde_le_filtre_date_et_affiche_trois_categories(self):
+        date_recherchee = "2027-01-03"
+        response = self.client.get(
+            reverse("rechercher_trajets"),
+            {"date": date_recherchee},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["selected_date"], date_recherchee)
+        self.assertEqual(
+            response.context["categories_vehicule"],
+            Vehicule.Categorie.choices,
+        )
+        self.assertContains(response, 'type="date" name="date"')
+        self.assertContains(response, "ECO+")
+        self.assertNotContains(response, "CONFORT PLUS")
+
     def test_filtres_invalides_affichent_un_message_sans_faire_planter_la_page(self):
         response = self.client.get(
             reverse("rechercher_trajets"),

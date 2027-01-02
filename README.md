@@ -31,9 +31,10 @@ Chaque variante active définit son sens (`ALLER` ou `RETOUR`) et son propre ord
 ## Configuration avant publication
 
 - L’administrateur configure pour chaque variante le sens, les étapes ordonnées, la durée estimée et le tarif. L’application ne fournit pas de tarifs ou de durées inventés.
-- Les quatre critères de confort du véhicule sont renseignés lors de son ajout; sa catégorie est calculée automatiquement.
+- Les quatre critères du véhicule sont renseignés lors de son ajout; sa catégorie est calculée automatiquement parmi **ECO**, **ECO+** et **PRESTIGE**.
 - Le conducteur déclare une disponibilité sur un créneau admissible. La déclaration crée et publie le trajet correspondant; il n’est pas nécessaire de le publier une seconde fois.
 - Le départ doit être entre 08:00 et 18:00 et respecter un délai minimal de 90 minutes.
+- Le passager peut filtrer les trajets par date; ce choix reste disponible dans la recherche.
 
 Le conducteur ne peut démarrer le trajet qu’après les deux confirmations de prise en charge. La confirmation du paiement est distincte et ne bloque pas la clôture du trajet. La commande `python manage.py cloturer_trajets` traite les trajets échus; elle doit être exécutée périodiquement pour automatiser cette clôture. Aucun planificateur Render n’est configuré dans le dépôt.
 

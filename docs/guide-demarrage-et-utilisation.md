@@ -18,7 +18,7 @@ La page **Profil** sert à modifier les informations personnelles.
 
 ### Passager
 
-1. Rechercher une ligne, une direction et un trajet ouvert.
+1. Rechercher une ligne, une direction, une date et un trajet ouvert. Le filtre par date reste disponible; la catégorie du véhicule peut aussi être filtrée parmi ECO, ECO+ et PRESTIGE.
 2. Choisir le nombre de places et confirmer la réservation.
 3. La plateforme vérifie la disponibilité, l’horaire, le tarif et l’absence
    d’une autre réservation active. Les places sont attribuées dans l’ordre
@@ -73,7 +73,8 @@ sa durée et son tarif. Un retour nécessite sa propre variante et ses étapes;
 l’application ne retourne pas automatiquement l’ordre d’un trajet aller.
 Les valeurs de prix et de durée doivent être fournies par l’administration,
 pas déduites ou inventées. Les critères de confort du véhicule sont évalués
-à son ajout et déterminent automatiquement sa catégorie.
+à son ajout et déterminent automatiquement sa catégorie parmi ECO, ECO+ et
+PRESTIGE.
 
 ## 2. Comment l’application s’exécute
 
@@ -161,11 +162,10 @@ données de parcours. Au démarrage, `start.sh` applique les migrations puis
 lance Gunicorn sur `0.0.0.0:$PORT`. Le contrôle de santé Render est
 `/health/`.
 
-La configuration actuelle a `autoDeploy: false`: un push GitHub ne déclenche
-pas à lui seul un déploiement. Après avoir poussé les changements, lancer le
-déploiement depuis le tableau de bord Render. Surveiller les journaux de
-construction et de démarrage, puis tester la page publique et les fonctions
-authentifiées.
+La configuration actuelle a `autoDeploy: true`: un push GitHub sur la branche
+connectée peut déclencher un déploiement. Surveiller les journaux de
+construction et de démarrage dans Render, puis tester la page publique et les
+fonctions authentifiées.
 
 La commande `python manage.py cloturer_trajets` doit être planifiée
 périodiquement pour mettre à jour les trajets échus. Le dépôt ne crée pas de
