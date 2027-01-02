@@ -155,6 +155,79 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
                             schema_editor.add_constraint(modele, unicite)
 
 
+class ReparerColonnesTrajetManquantesTest(TransactionTestCase):
+    def test_migration_recree_sens_et_prix_sans_perdre_les_trajets(self):
+        conducteur = Personne.objects.create_user(
+            username="conducteur-reparation-schema",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        vehicule = Vehicule.objects.create(
+            conducteur=conducteur,
+            marque="Toyota",
+            modele="Corolla",
+            couleur="Blanche",
+            immatriculation="LT-REPARATION",
+            capacite_max=4,
+        )
+        ligne = Ligne.objects.create(
+            nom="Ligne réparation schéma",
+            origine="Origine",
+            destination="Destination",
+        )
+        variante = Variante.objects.create(ligne=ligne, nom="Variante 1")
+        trajet = Trajet.objects.create(
+            conducteur=conducteur,
+            vehicule=vehicule,
+            ligne=ligne,
+            variante=variante,
+            sens=Trajet.Sens.RETOUR,
+            depart_prevu=timezone.now() + timedelta(hours=2),
+            echeance=timezone.now() + timedelta(hours=4),
+            places_disponibles=3,
+            prix=1500,
+        )
+        migration = importlib.import_module(
+            "trajets.migrations.0007_reparer_colonnes_trajet_manquantes",
+        )
+        migration_apps = MigrationExecutor(connection).loader.project_state(
+            [("trajets", "0007_reparer_colonnes_trajet_manquantes")],
+        ).apps
+
+        try:
+            with connection.schema_editor() as schema_editor:
+                for nom_champ in ("sens", "prix"):
+                    schema_editor.remove_field(
+                        Trajet,
+                        Trajet._meta.get_field(nom_champ),
+                    )
+
+            with connection.schema_editor() as schema_editor:
+                migration.reparer_colonnes_trajet(
+                    migration_apps,
+                    schema_editor,
+                )
+
+            trajet.refresh_from_db()
+            self.assertEqual(trajet.sens, Trajet.Sens.ALLER)
+            self.assertIsNone(trajet.prix)
+            self.assertEqual(trajet.conducteur, conducteur)
+        finally:
+            with connection.cursor() as cursor:
+                colonnes = {
+                    colonne.name
+                    for colonne in connection.introspection.get_table_description(
+                        cursor,
+                        Trajet._meta.db_table,
+                    )
+                }
+            with connection.schema_editor() as schema_editor:
+                for nom_champ in ("sens", "prix"):
+                    champ = Trajet._meta.get_field(nom_champ)
+                    if champ.column not in colonnes:
+                        schema_editor.add_field(Trajet, champ)
+
+
 class SensTrajetTest(TestCase):
     def test_retour_inverse_lordre_des_etapes(self):
         conducteur = Personne.objects.create_user(
