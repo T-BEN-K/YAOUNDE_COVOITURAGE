@@ -1,6 +1,9 @@
+import importlib
 from datetime import timedelta
 
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -15,6 +18,46 @@ from .services import (
     creer_reservation,
 )
 from trajets.services import demarrer_trajet
+
+
+class MigrationSchemaDriftTest(TransactionTestCase):
+    def test_migration_0010_ignore_une_colonne_deja_presente(self):
+        migration_module = importlib.import_module(
+            "reservations.migrations.0010_incident_traite_le_incident_traite_par_and_more",
+        )
+        migration = migration_module.Migration(
+            "0010_incident_traite_le_incident_traite_par_and_more",
+            "reservations",
+        )
+        operation = next(
+            operation
+            for operation in migration.operations
+            if operation.model_name == "reservation"
+            and operation.name == "confirmation_conducteur_le"
+        )
+        executor = MigrationExecutor(connection)
+        from_state = executor.loader.project_state(
+            [("reservations", "0009_colonnes_legacy_insertions")],
+        )
+        to_state = executor.loader.project_state()
+
+        with connection.schema_editor() as schema_editor:
+            operation.database_forwards(
+                "reservations",
+                schema_editor,
+                from_state,
+                to_state,
+            )
+
+        with connection.cursor() as cursor:
+            columns = {
+                column.name
+                for column in connection.introspection.get_table_description(
+                    cursor,
+                    "reservations_reservation",
+                )
+            }
+        self.assertIn("confirmation_conducteur_le", columns)
 
 
 class ReservationTest(TestCase):
