@@ -15,18 +15,27 @@ Application Django de covoiturage conçue pour être simple à lire, à explique
 
 ## Données de départ
 
-La commande `python manage.py seed_base` crée:
+La commande `python manage.py seed_base` crée les données de base manquantes:
 
 - les quatre lignes Leboudi, Nomayos, Soa et Mbankomo vers le Poste central;
 - les trois variantes de chaque ligne;
 - les étapes dans leur ordre;
 
 Les trois variantes de Leboudi utilisent les distances indiquées dans le sujet INF221.
-Les parcours des autres lignes restent marqués « à vérifier sur le terrain » et ne sont pas présentés comme des données cartographiques certifiées.
+Les parcours des autres lignes restent marqués « à vérifier sur le terrain » et ne sont pas présentés comme des données cartographiques certifiées. Les exécutions suivantes préservent les modifications faites par l’administrateur.
 
 ## Direction aller/retour
 
-Chaque `Trajet` possède un champ `sens` (`ALLER` ou `RETOUR`). Les variantes restent les parcours de référence; l’interface inverse l’ordre des étapes pour un trajet retour.
+Chaque variante active définit son sens (`ALLER` ou `RETOUR`) et son propre ordre d’étapes. Un trajet retour doit utiliser une variante retour configurée; l’application n’inverse pas automatiquement les étapes.
+
+## Configuration avant publication
+
+- L’administrateur configure pour chaque variante le sens, les étapes ordonnées, la durée estimée et le tarif. L’application ne fournit pas de tarifs ou de durées inventés.
+- Les quatre critères de confort du véhicule sont renseignés lors de son ajout; sa catégorie est calculée automatiquement.
+- Le conducteur déclare une disponibilité sur un créneau admissible. La déclaration crée et publie le trajet correspondant; il n’est pas nécessaire de le publier une seconde fois.
+- Le départ doit être entre 08:00 et 18:00 et respecter un délai minimal de 90 minutes.
+
+Le conducteur ne peut démarrer le trajet qu’après les deux confirmations de prise en charge. La confirmation du paiement est distincte et ne bloque pas la clôture du trajet. La commande `python manage.py cloturer_trajets` traite les trajets échus; elle doit être exécutée périodiquement pour automatiser cette clôture. Aucun planificateur Render n’est configuré dans le dépôt.
 
 ## Règles importantes
 

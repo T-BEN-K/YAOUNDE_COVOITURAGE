@@ -15,7 +15,7 @@ class Personne(AbstractUser):
         blank=True,
         validators=[MaxValueValidator(120)],
     )
-    telephone = models.CharField(max_length=20, unique=True, null=True, blank=True)
+    telephone = models.CharField(max_length=20, null=True, blank=True)
     adresse = models.CharField(max_length=255, blank=True)
     photo = models.ImageField(upload_to="utilisateurs/photos/", null=True, blank=True)
     role = models.CharField(

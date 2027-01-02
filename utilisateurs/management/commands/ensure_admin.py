@@ -19,28 +19,9 @@ class Command(BaseCommand):
         User = get_user_model()
         user = User.objects.filter(username=username).first()
         if user is not None:
-            if not user.check_password(password):
-                self.stdout.write(
-                    "Compte administrateur existant conservé: mot de passe différent."
-                )
-                return
-
-            user.role = User.Role.ADMINISTRATEUR
-            user.is_staff = True
-            user.is_superuser = True
-            user.is_active = True
-            if email:
-                user.email = email
-            user.save(
-                update_fields=[
-                    "role",
-                    "is_staff",
-                    "is_superuser",
-                    "is_active",
-                    "email",
-                ]
+            self.stdout.write(
+                "Compte administrateur existant conservé sans modification."
             )
-            self.stdout.write("Compte administrateur vérifié.")
             return
 
         if len(password) < 14:

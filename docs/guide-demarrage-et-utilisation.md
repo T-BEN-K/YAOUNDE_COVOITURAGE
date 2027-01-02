@@ -23,26 +23,34 @@ La page **Profil** sert à modifier les informations personnelles.
 3. La plateforme vérifie la disponibilité, l’horaire, le tarif et l’absence
    d’une autre réservation active. Les places sont attribuées dans l’ordre
    d’arrivée et le trajet garde une copie de l’itinéraire réservé.
-4. Confirmer la prise en charge et le paiement depuis l’espace passager.
-   Le conducteur confirme également ces éléments; le paiement est marqué
-   confirmé quand les deux parties l’ont confirmé.
-5. Signaler un incident associé à la réservation. Après la fin du trajet,
+4. Le passager et le conducteur confirment chacun la prise en charge. Le
+   conducteur peut démarrer le trajet lorsque ces deux confirmations sont
+   enregistrées.
+5. Confirmer le paiement séparément depuis son espace. Le paiement est marqué
+   confirmé quand les deux parties l’ont confirmé; il ne bloque pas la fin
+   du trajet.
+6. Signaler un incident associé à la réservation. Après la fin du trajet,
    évaluer le conducteur et le véhicule.
 
 Un passager ne peut conserver qu’une réservation active à la fois. Les pages
 des espaces ne modifient pas les trajets lors d’une requête GET. La commande
 `python manage.py cloturer_trajets` clôture les trajets échus et leurs
-réservations; pour une clôture automatique, configurer cette commande dans un
-planificateur périodique de l’environnement d’hébergement.
+réservations. Aucun planificateur périodique n’est configuré dans le dépôt;
+il faut en configurer un dans l’environnement d’hébergement pour automatiser
+la clôture.
 
 ### Conducteur
 
 1. Enregistrer un véhicule dans **Mes véhicules**.
-2. Déclarer une disponibilité avec son véhicule, une ligne et un horaire.
-3. Publier le trajet à partir d’une disponibilité. Un conducteur ne peut
-   utiliser que ses propres véhicules.
-4. Suivre les réservations reçues et confirmer la prise en charge et le
-   paiement.
+2. Déclarer une disponibilité avec son véhicule, une ligne, une variante et
+   un créneau. Le départ doit être entre 08:00 et 18:00 et au moins 90 minutes
+   après la déclaration.
+3. La disponibilité valide crée et publie automatiquement le trajet. Le
+   tarif et la durée sont ceux configurés par l’administrateur; le conducteur
+   ne peut utiliser que ses propres véhicules.
+4. Suivre les réservations reçues, confirmer la prise en charge, puis démarrer
+   le trajet après confirmation des deux parties. Le paiement reste une
+   confirmation distincte.
 
 L’espace conducteur indique les disponibilités futures, les véhicules, les
 trajets publiés et les réservations. Sans véhicule, il guide vers l’ajout d’un
@@ -59,6 +67,13 @@ L’administrateur ne peut ni modifier ni suspendre son propre compte depuis
 cette interface: ses informations se gèrent uniquement dans **Profil**.
 Le changement de rôle est refusé lorsque des véhicules, disponibilités,
 trajets, réservations ou incidents sont déjà associés au compte.
+
+Avant d’activer une variante, configurer son sens, ses étapes dans l’ordre,
+sa durée et son tarif. Un retour nécessite sa propre variante et ses étapes;
+l’application ne retourne pas automatiquement l’ordre d’un trajet aller.
+Les valeurs de prix et de durée doivent être fournies par l’administration,
+pas déduites ou inventées. Les critères de confort du véhicule sont évalués
+à son ajout et déterminent automatiquement sa catégorie.
 
 ## 2. Comment l’application s’exécute
 
@@ -77,11 +92,12 @@ trajets, réservations ou incidents sont déjà associés au compte.
    Gunicorn. L’application utilise SQLite par défaut en développement et
    PostgreSQL si `DATABASE_URL` est défini.
 
-Le point `GET /health/` vérifie la connexion à la base avec une requête simple.
-Il renvoie `{"status": "ok"}` si elle répond, sinon HTTP 503 avec
-`{"status": "unavailable"}`. Il ne valide pas les données propres à chaque
-espace. Les erreurs des vues et du contrôle de santé sont consignées dans les
-journaux du service pour faciliter leur diagnostic.
+Le point `GET /health/` vérifie la connexion à la base et la présence des
+colonnes du modèle de trajet. Il renvoie `{"status": "ok"}` si ces contrôles
+réussissent, sinon HTTP 503 avec `{"status": "unavailable"}`. Il ne valide pas
+les données propres à chaque espace. Les erreurs des vues et du contrôle de
+santé sont consignées dans les journaux du service pour faciliter leur
+diagnostic.
 
 ## 3. Lancer en local sous Windows
 
@@ -98,8 +114,8 @@ python manage.py runserver
 
 Ouvrir ensuite `http://127.0.0.1:8000/`. Sans `DATABASE_URL`, les données
 locales sont enregistrées dans `db.sqlite3`. La commande `seed_base` est
-répétable: elle initialise ou met à jour les quatre lignes et douze variantes
-de départ.
+répétable: elle crée les lignes, variantes et étapes de départ manquantes,
+sans écraser les modifications de l’administration.
 
 ### Créer le compte administrateur local
 
@@ -112,9 +128,8 @@ python manage.py ensure_admin
 
 Pour créer un nouveau compte, le mot de passe doit compter au moins 14
 caractères. La commande ne remplace jamais le mot de passe d’un compte
-existant. Elle n’élève un compte existant au rôle administrateur que si le
-mot de passe fourni correspond déjà à son mot de passe enregistré. Ne placez
-pas de vrais mots de passe dans le dépôt ou dans ce guide.
+existant et ne réactive pas un compte existant. Ne placez pas de vrais mots
+de passe dans le dépôt ou dans ce guide.
 
 ## 4. Vérifications avant livraison
 
@@ -151,6 +166,12 @@ pas à lui seul un déploiement. Après avoir poussé les changements, lancer le
 déploiement depuis le tableau de bord Render. Surveiller les journaux de
 construction et de démarrage, puis tester la page publique et les fonctions
 authentifiées.
+
+La commande `python manage.py cloturer_trajets` doit être planifiée
+périodiquement pour mettre à jour les trajets échus. Le dépôt ne crée pas de
+service Cron Render; sa configuration et son coût doivent être décidés avant
+de l’ajouter. Les secrets de la base et de Django doivent être configurés
+séparément et ne doivent jamais être copiés dans les fichiers du dépôt.
 
 La commande `reset_database` est destructive et n’est pas une étape normale
 du déploiement. Ne l’exécuter que pour une réinitialisation explicitement

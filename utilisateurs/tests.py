@@ -256,6 +256,43 @@ class EnsureAdminTest(TestCase):
         self.assertTrue(admin.check_password(ancien_mot_de_passe))
         self.assertFalse(admin.check_password(autre_mot_de_passe))
 
+    def test_compte_admin_suspendu_n_est_pas_reactive_par_le_build(self):
+        mot_de_passe = "Mot-de-passe-admin-123!"
+        admin = Personne.objects.create_user(
+            username="admin-suspendu",
+            password=mot_de_passe,
+            role=Personne.Role.ADMINISTRATEUR,
+            is_active=False,
+        )
+        environment = {
+            "DJANGO_ADMIN_USERNAME": admin.username,
+            "DJANGO_ADMIN_PASSWORD": mot_de_passe,
+            "DJANGO_ADMIN_EMAIL": "admin-suspendu@example.com",
+        }
+
+        with patch.dict(os.environ, environment, clear=False):
+            call_command("ensure_admin")
+
+        admin.refresh_from_db()
+        self.assertFalse(admin.is_active)
+        self.assertFalse(admin.is_superuser)
+        self.assertEqual(admin.email, "")
+
+    def test_telephone_peut_etre_partage_par_plusieurs_comptes(self):
+        telephone = "690000002"
+        Personne.objects.create_user(
+            username="passager-telephone-1",
+            password="Mot-de-passe-123!",
+            telephone=telephone,
+        )
+        Personne.objects.create_user(
+            username="passager-telephone-2",
+            password="Mot-de-passe-123!",
+            telephone=telephone,
+        )
+
+        self.assertEqual(Personne.objects.filter(telephone=telephone).count(), 2)
+
     def test_compte_absent_est_cree_avec_le_mot_de_passe_env(self):
         mot_de_passe = "Mot-de-passe-admin-123!"
         environment = {

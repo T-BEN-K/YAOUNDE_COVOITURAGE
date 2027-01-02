@@ -1,5 +1,6 @@
 import importlib
-from datetime import timedelta
+from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from django.db import connection, models
 from django.db.migrations.executor import MigrationExecutor
@@ -9,9 +10,13 @@ from django.utils import timezone
 
 from utilisateurs.models import Personne
 from vehicules.models import Vehicule
-from .forms import TrajetForm
-from .models import Etape, Ligne, Trajet, Variante, VarianteEtape
-from .services import etapes_du_trajet
+from .forms import DisponibiliteForm, TrajetForm
+from .models import Disponibilite, Etape, Ligne, Trajet, Variante, VarianteEtape
+from .services import (
+    creer_trajet_depuis_disponibilite,
+    etapes_du_trajet,
+    premier_creneau_admissible,
+)
 
 
 class ConsolidationEtapesLegacyTest(TransactionTestCase):
@@ -87,14 +92,13 @@ class ConsolidationEtapesLegacyTest(TransactionTestCase):
 
             migration = importlib.import_module("trajets.migrations.0002_initial")
             migration_apps = MigrationExecutor(connection).loader.project_state(
-                [("trajets", "0002_initial")],
+                [("trajets", "0010_trajet_commence_le_trajet_termine_le")],
             ).apps
-            TrajetHistorique = migration_apps.get_model("trajets", "Trajet")
             with connection.schema_editor() as schema_editor:
                 for nom_champ in ("sens", "prix"):
                     schema_editor.remove_field(
-                        TrajetHistorique,
-                        TrajetHistorique._meta.get_field(nom_champ),
+                        Trajet,
+                        Trajet._meta.get_field(nom_champ),
                     )
             with connection.schema_editor() as schema_editor:
                 migration.reparer_schema_legacy(migration_apps, schema_editor)
@@ -191,7 +195,7 @@ class ReparerColonnesTrajetManquantesTest(TransactionTestCase):
             "trajets.migrations.0007_reparer_colonnes_trajet_manquantes",
         )
         migration_apps = MigrationExecutor(connection).loader.project_state(
-            [("trajets", "0007_reparer_colonnes_trajet_manquantes")],
+            [("trajets", "0010_trajet_commence_le_trajet_termine_le")],
         ).apps
 
         try:
@@ -229,7 +233,7 @@ class ReparerColonnesTrajetManquantesTest(TransactionTestCase):
 
 
 class SensTrajetTest(TestCase):
-    def test_retour_inverse_lordre_des_etapes(self):
+    def test_retour_utilise_sa_variante_distincte_dans_l_ordre_configure(self):
         conducteur = Personne.objects.create_user(
             username="conducteur",
             password="Mot-de-passe-123!",
@@ -248,7 +252,11 @@ class SensTrajetTest(TestCase):
             origine="Leboudi",
             destination="Poste central",
         )
-        variante = Variante.objects.create(ligne=ligne, nom="Variante 1")
+        variante = Variante.objects.create(
+            ligne=ligne,
+            nom="Variante retour",
+            sens=Variante.Sens.RETOUR,
+        )
         for ordre, nom in enumerate(("Leboudi", "Nkolbisson", "Poste central"), start=1):
             etape = Etape.objects.create(ligne=ligne, nom=nom)
             VarianteEtape.objects.create(
@@ -270,8 +278,108 @@ class SensTrajetTest(TestCase):
 
         self.assertEqual(
             etapes_du_trajet(trajet),
-            ["Poste central", "Nkolbisson", "Leboudi"],
+            ["Leboudi", "Nkolbisson", "Poste central"],
         )
+
+
+class DisponibiliteFormTest(TestCase):
+    def setUp(self):
+        self.conducteur = Personne.objects.create_user(
+            username="conducteur-disponibilite",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        self.vehicule = Vehicule.objects.create(
+            conducteur=self.conducteur,
+            marque="Toyota",
+            modele="Corolla",
+            couleur="Blanche",
+            immatriculation="LT-DISP",
+            capacite_max=5,
+            etat_general=Vehicule.EtatGeneral.BON,
+            proprete_interieure=Vehicule.Proprete.CORRECT,
+            etat_sieges=Vehicule.EtatSieges.CORRECT,
+            niveau_confort=Vehicule.NiveauConfort.SATISFAISANT,
+        )
+        self.ligne = Ligne.objects.create(
+            nom="Ligne disponibilité",
+            origine="Origine",
+            destination="Destination",
+        )
+        self.variante = Variante.objects.create(
+            ligne=self.ligne,
+            nom="Variante disponibilité",
+            duree_estimee_minutes=90,
+            tarif=1500,
+        )
+
+    def test_creneau_minimal_respecte_les_exemples_et_la_fermeture(self):
+        with timezone.override("Africa/Douala"):
+            cas = (
+                (datetime(2027, 1, 1, 9, 20), datetime(2027, 1, 1, 11)),
+                (datetime(2027, 1, 1, 10, 30), datetime(2027, 1, 1, 12)),
+                (datetime(2027, 1, 1, 11, 15), datetime(2027, 1, 1, 13)),
+                (datetime(2027, 1, 1, 18, 1), datetime(2027, 1, 2, 8)),
+            )
+            for valeur, resultat in cas:
+                maintenant = timezone.make_aware(valeur)
+                with self.subTest(maintenant=valeur):
+                    self.assertEqual(
+                        premier_creneau_admissible(maintenant),
+                        timezone.make_aware(resultat),
+                    )
+
+    def test_formulaire_cree_un_trajet_avec_tarif_et_duree_configures(self):
+        with timezone.override("Africa/Douala"):
+            maintenant = timezone.make_aware(datetime(2027, 1, 1, 8))
+            depart = timezone.make_aware(datetime(2027, 1, 1, 10))
+            donnees = {
+                "ligne": self.ligne.pk,
+                "variante": self.variante.pk,
+                "vehicule": self.vehicule.pk,
+                "jour": "2027-01-01",
+                "creneau": "10",
+            }
+            with patch("trajets.services.timezone.now", return_value=maintenant):
+                form = DisponibiliteForm(data=donnees)
+                self.assertTrue(form.is_valid(), form.errors)
+                disponibilite = form.save(commit=False)
+                disponibilite.conducteur = self.conducteur
+                disponibilite, trajet = creer_trajet_depuis_disponibilite(
+                    disponibilite,
+                )
+
+        self.assertEqual(disponibilite.depart_prevu, depart)
+        self.assertIsNotNone(disponibilite.cree_le)
+        self.assertEqual(trajet.prix, self.variante.tarif)
+        self.assertEqual(
+            trajet.echeance,
+            depart + timedelta(minutes=self.variante.duree_estimee_minutes),
+        )
+        self.assertEqual(trajet.places_disponibles, self.vehicule.capacite_max)
+
+    def test_disponibilite_chevauchant_un_trajet_existant_est_refusee(self):
+        debut_existant = timezone.make_aware(datetime(2027, 1, 1, 10))
+        Disponibilite.objects.create(
+            conducteur=self.conducteur,
+            ligne=self.ligne,
+            variante=self.variante,
+            vehicule=self.vehicule,
+            depart_prevu=debut_existant,
+        )
+        nouvelle = Disponibilite(
+            conducteur=self.conducteur,
+            ligne=self.ligne,
+            variante=self.variante,
+            vehicule=self.vehicule,
+            depart_prevu=debut_existant + timedelta(minutes=60),
+        )
+        with patch(
+            "trajets.services.timezone.now",
+            return_value=timezone.make_aware(datetime(2027, 1, 1, 8)),
+        ):
+            with self.assertRaisesMessage(ValueError, "chevauche"):
+                creer_trajet_depuis_disponibilite(nouvelle)
 
 
 class TrajetFormTest(TestCase):
@@ -288,13 +396,22 @@ class TrajetFormTest(TestCase):
             couleur="Blanche",
             immatriculation="LT-FORM",
             capacite_max=5,
+            etat_general=Vehicule.EtatGeneral.EXCELLENT,
+            proprete_interieure=Vehicule.Proprete.IMPECCABLE,
+            etat_sieges=Vehicule.EtatSieges.EXCELLENT,
+            niveau_confort=Vehicule.NiveauConfort.HAUT_DE_GAMME,
         )
         self.ligne = Ligne.objects.create(
             nom="Leboudi ↔ Poste central",
             origine="Leboudi",
             destination="Poste central",
         )
-        self.variante = Variante.objects.create(ligne=self.ligne, nom="Variante 1")
+        self.variante = Variante.objects.create(
+            ligne=self.ligne,
+            nom="Variante 1",
+            duree_estimee_minutes=60,
+            tarif=1000,
+        )
 
     def test_variante_doit_appartenir_a_la_ligne(self):
         autre_ligne = Ligne.objects.create(
@@ -336,6 +453,28 @@ class TrajetFormTest(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("__all__", form.errors)
 
+    def test_tarif_et_duree_doivent_etre_configures_par_l_administration(self):
+        variante_non_configuree = Variante.objects.create(
+            ligne=self.ligne,
+            nom="Variante sans tarif",
+        )
+        now = timezone.now()
+        form = TrajetForm(
+            data={
+                "ligne": self.ligne.pk,
+                "variante": variante_non_configuree.pk,
+                "sens": Trajet.Sens.ALLER,
+                "vehicule": self.vehicule.pk,
+                "depart_prevu": now + timedelta(hours=2),
+                "places_disponibles": 5,
+            },
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("variante", form.errors)
+        self.assertNotIn("prix", form.fields)
+        self.assertNotIn("echeance", form.fields)
+
 
 class TrajetSearchTest(TestCase):
     def test_filtres_invalides_affichent_un_message_sans_faire_planter_la_page(self):
@@ -348,3 +487,51 @@ class TrajetSearchTest(TestCase):
         self.assertTrue(response.context["erreur_recherche"])
         self.assertEqual(list(response.context["trajets"]), [])
         self.assertEqual(response.context["selected_sens"], "")
+
+    def test_recherche_filtre_la_categorie_calculee_du_vehicule(self):
+        conducteur = Personne.objects.create_user(
+            username="conducteur-recherche-categorie",
+            password="Mot-de-passe-123!",
+            role=Personne.Role.CONDUCTEUR,
+        )
+        vehicule = Vehicule.objects.create(
+            conducteur=conducteur,
+            marque="Toyota",
+            modele="Corolla",
+            couleur="Blanche",
+            immatriculation="LT-CAT-SEARCH",
+            capacite_max=5,
+            etat_general=Vehicule.EtatGeneral.EXCELLENT,
+            proprete_interieure=Vehicule.Proprete.IMPECCABLE,
+            etat_sieges=Vehicule.EtatSieges.EXCELLENT,
+            niveau_confort=Vehicule.NiveauConfort.HAUT_DE_GAMME,
+        )
+        ligne = Ligne.objects.create(
+            nom="Ligne recherche catégorie",
+            origine="Origine",
+            destination="Destination",
+        )
+        variante = Variante.objects.create(
+            ligne=ligne,
+            nom="Variante catégorie",
+            tarif=1000,
+            duree_estimee_minutes=60,
+        )
+        trajet = Trajet.objects.create(
+            conducteur=conducteur,
+            vehicule=vehicule,
+            ligne=ligne,
+            variante=variante,
+            depart_prevu=timezone.now() + timedelta(hours=2),
+            echeance=timezone.now() + timedelta(hours=3),
+            places_disponibles=5,
+            prix=1000,
+        )
+
+        response = self.client.get(
+            reverse("rechercher_trajets"),
+            {"categorie": Vehicule.Categorie.PRESTIGE},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(response.context["trajets"]), [trajet])

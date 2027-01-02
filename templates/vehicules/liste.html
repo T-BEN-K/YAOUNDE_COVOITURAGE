@@ -16,6 +16,7 @@
                 <h2>{{ vehicule.marque }} {{ vehicule.modele }}</h2>
                 <p>Immatriculation : {{ vehicule.immatriculation }}</p>
                 <p>Capacité : {{ vehicule.capacite_max }} places</p>
+                <p>Catégorie : {{ vehicule.categorie_display }}</p>
                 <a class="button button-secondary" href="{% url 'modifier_vehicule' vehicule.pk %}">Modifier</a>
             </article>
         {% empty %}

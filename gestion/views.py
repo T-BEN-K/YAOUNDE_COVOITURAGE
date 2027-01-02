@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from reservations.models import Incident, Reservation
+from reservations.models import Incident, Paiement, Reservation
 from trajets.forms import LigneForm, VarianteEtapeForm, VarianteForm
 from trajets.models import (
     Disponibilite,
@@ -45,12 +45,33 @@ def tableau_bord(request):
 def conducteur_dashboard(request):
     if not request.user.est_conducteur():
         return redirect("tableau_bord")
+    trajets = Trajet.objects.filter(conducteur=request.user).select_related(
+        "ligne",
+        "variante",
+        "vehicule",
+    )
+    trajets_a_demarrer = set(
+        Trajet.objects.filter(
+            conducteur=request.user,
+            statut__in=[Trajet.Statut.OUVERT, Trajet.Statut.COMPLET],
+            depart_prevu__lte=timezone.now(),
+            echeance__gt=timezone.now(),
+            reservations__prise_en_charge=True,
+            reservations__statut__in=[
+                Reservation.Statut.ATTRIBUEE,
+                Reservation.Statut.CONFIRMEE,
+            ],
+        )
+        .values_list("pk", flat=True)
+        .distinct()
+    )
     return render(
         request,
         "gestion/conducteur_dashboard.html",
         {
             "vehicules": Vehicule.objects.filter(conducteur=request.user),
-            "trajets": Trajet.objects.filter(conducteur=request.user),
+            "trajets": trajets,
+            "trajets_a_demarrer": trajets_a_demarrer,
             "reservations": _paginate(
                 Reservation.objects.filter(
                     trajet__conducteur=request.user,
@@ -73,16 +94,36 @@ def conducteur_dashboard(request):
 def passager_dashboard(request):
     if not request.user.est_passager():
         return redirect("tableau_bord")
+    reservation_active = (
+        Reservation.objects.filter(
+            passager=request.user,
+            statut__in=["ATTRIBUEE", "CONFIRMEE", "EN_COURS"],
+        )
+        .select_related(
+            "trajet__ligne",
+            "trajet__conducteur",
+            "trajet__vehicule",
+            "paiement",
+        )
+        .first()
+    )
+    peut_annuler = bool(
+        reservation_active
+        and reservation_active.statut
+        in {Reservation.Statut.ATTRIBUEE, Reservation.Statut.CONFIRMEE}
+        and reservation_active.trajet.depart_prevu > timezone.now()
+        and not reservation_active.prise_en_charge
+        and not Paiement.objects.filter(
+            reservation=reservation_active,
+            confirme_le__isnull=False,
+        ).exists()
+    )
     return render(
         request,
         "gestion/passager_dashboard.html",
         {
-            "reservation_active": Reservation.objects.filter(
-                passager=request.user,
-                statut__in=["ATTRIBUEE", "CONFIRMEE", "EN_COURS"],
-            )
-            .select_related("trajet__ligne", "trajet__conducteur", "paiement")
-            .first(),
+            "reservation_active": reservation_active,
+            "peut_annuler": peut_annuler,
             "reservations_terminees": _paginate(
                 Reservation.objects.filter(
                     passager=request.user,
@@ -133,7 +174,9 @@ def admin_marquer_incident_traite(request, incident_id):
         messages.info(request, "Cet incident est déjà traité.")
     else:
         incident.traite = True
-        incident.save(update_fields=["traite"])
+        incident.traite_le = timezone.now()
+        incident.traite_par = request.user
+        incident.save(update_fields=["traite", "traite_le", "traite_par"])
         messages.success(request, "Incident marqué comme traité.")
     return redirect("admin_incidents")
 

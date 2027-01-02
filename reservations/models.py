@@ -29,6 +29,8 @@ class Reservation(models.Model):
     prix = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation_passager = models.BooleanField(default=False)
     confirmation_conducteur = models.BooleanField(default=False)
+    confirmation_passager_le = models.DateTimeField(null=True, blank=True)
+    confirmation_conducteur_le = models.DateTimeField(null=True, blank=True)
     prise_en_charge = models.BooleanField(default=False)
 
     class Meta:
@@ -58,6 +60,8 @@ class Paiement(models.Model):
     montant = models.DecimalField(max_digits=10, decimal_places=2)
     confirmation_passager = models.BooleanField(default=False)
     confirmation_conducteur = models.BooleanField(default=False)
+    confirmation_passager_le = models.DateTimeField(null=True, blank=True)
+    confirmation_conducteur_le = models.DateTimeField(null=True, blank=True)
     confirme_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -90,6 +94,14 @@ class Incident(models.Model):
     type = models.CharField(max_length=30, choices=Type.choices)
     description = models.TextField()
     traite = models.BooleanField(default=False)
+    traite_le = models.DateTimeField(null=True, blank=True)
+    traite_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="incidents_traites",
+    )
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:

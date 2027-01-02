@@ -4,7 +4,7 @@
 <section class="narrow">
     <div class="card">
         <h1>Déclarer une disponibilité</h1>
-        <p>Choisissez votre véhicule, la ligne et la date/heure prévue.</p>
+        <p>Choisissez votre véhicule, la ligne, la variante et un créneau admissible. Le trajet sera publié automatiquement.</p>
         <form method="post">
             {% csrf_token %}
             {{ form.as_p }}
@@ -12,4 +12,24 @@
         </form>
     </div>
 </section>
+<script>
+    const ligne = document.getElementById("id_ligne");
+    const variante = document.getElementById("id_variante");
+    if (ligne && variante) {
+        const toutesLesVariantes = Array.from(variante.options);
+        const filtrerVariantes = () => {
+            const ligneChoisie = ligne.options[ligne.selectedIndex].text;
+            const selectionInvalide = variante.selectedOptions.length
+                && !variante.selectedOptions[0].textContent.startsWith(`${ligneChoisie} - `);
+            if (selectionInvalide) variante.value = "";
+            toutesLesVariantes.forEach((option) => {
+                if (!option.value) return;
+                option.hidden = !option.textContent.startsWith(`${ligneChoisie} - `);
+                option.disabled = option.hidden;
+            });
+        };
+        ligne.addEventListener("change", filtrerVariantes);
+        filtrerVariantes();
+    }
+</script>
 {% endblock %}

@@ -67,7 +67,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         for nom_ligne, data in ROUTES.items():
-            ligne, _ = Ligne.objects.update_or_create(
+            ligne, _ = Ligne.objects.get_or_create(
                 nom=nom_ligne,
                 defaults={
                     "origine": data["origine"],
@@ -80,7 +80,7 @@ class Command(BaseCommand):
                 noms_etapes = variante_data[1]
                 distances = variante_data[2] if len(variante_data) > 2 else None
                 distance_totale = variante_data[3] if len(variante_data) > 3 else None
-                variante, _ = Variante.objects.update_or_create(
+                variante, _ = Variante.objects.get_or_create(
                     ligne=ligne,
                     nom=nom_variante,
                     defaults={
@@ -101,7 +101,7 @@ class Command(BaseCommand):
                         ligne=ligne,
                         nom=nom_etape,
                     )
-                    VarianteEtape.objects.update_or_create(
+                    VarianteEtape.objects.get_or_create(
                         variante=variante,
                         etape=etape,
                         defaults={

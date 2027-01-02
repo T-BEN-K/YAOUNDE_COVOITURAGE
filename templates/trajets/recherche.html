@@ -6,7 +6,7 @@
         <div>
             <span class="eyebrow">Trajets disponibles</span>
             <h1>Rechercher un trajet</h1>
-            <p>Filtrez les départs par ligne, direction ou date.</p>
+            <p>Filtrez les départs par ligne, direction, date ou catégorie.</p>
         </div>
     </div>
     <form method="get" class="filters">
@@ -31,6 +31,15 @@
             Date
             <input type="date" name="date" value="{{ selected_date }}">
         </label>
+        <label>
+            Catégorie du véhicule
+            <select name="categorie">
+                <option value="">Toutes les catégories</option>
+                {% for value, label in categories_vehicule %}
+                    <option value="{{ value }}" {% if selected_categorie == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </label>
         <button type="submit">Rechercher</button>
     </form>
     {% if erreur_recherche %}<div class="alert alert-error">{{ erreur_recherche }}</div>{% endif %}
@@ -45,7 +54,16 @@
                 </div>
                 <h2>{{ trajet.ligne.nom }}</h2>
                 <p>{{ trajet.variante.nom }}</p>
+                <p>Étapes : {{ trajet.obtenir_etapes|join:" → " }}</p>
+                {% if trajet.variante.distance_totale %}
+                    <p>Distance : {{ trajet.variante.distance_totale }} km</p>
+                {% endif %}
+                {% if trajet.variante.duree_estimee_minutes %}
+                    <p>Durée estimée : {{ trajet.variante.duree_estimee_minutes }} min</p>
+                {% endif %}
                 <p>Départ : {{ trajet.depart_prevu|date:"d/m/Y à H:i" }}</p>
+                <p>Conducteur : {{ trajet.conducteur.get_full_name|default:trajet.conducteur.username }}</p>
+                <p>Véhicule : {{ trajet.vehicule.marque }} {{ trajet.vehicule.modele }} · {{ trajet.vehicule.immatriculation }} · {{ trajet.vehicule.categorie_display }}</p>
                 <p><strong>{{ trajet.obtenir_prix }} FCFA</strong></p>
                 {% if user.is_authenticated and user.est_passager %}
                     <a class="button" href="{% url 'reserver' trajet.pk %}">Réserver</a>

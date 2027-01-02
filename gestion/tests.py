@@ -1,4 +1,5 @@
 from decimal import Decimal
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -7,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from reservations.models import Incident
-from trajets.models import Ligne, Variante, VarianteEtape
+from trajets.models import Ligne, Trajet, Variante, VarianteEtape
 from utilisateurs.models import Personne
 
 
@@ -44,6 +45,22 @@ class SeedBaseTest(TestCase):
             [None, Decimal("4"), Decimal("6"), Decimal("4"), Decimal("2")],
         )
 
+    def test_seed_ne_remplace_pas_une_configuration_admin(self):
+        call_command("seed_base")
+        ligne = Ligne.objects.get(nom="Leboudi ↔ Poste central")
+        variante = Variante.objects.get(ligne=ligne, nom="Variante 1")
+        ligne.active = False
+        ligne.save(update_fields=["active"])
+        variante.distance_totale = Decimal("99")
+        variante.save(update_fields=["distance_totale"])
+
+        call_command("seed_base")
+
+        ligne.refresh_from_db()
+        variante.refresh_from_db()
+        self.assertFalse(ligne.active)
+        self.assertEqual(variante.distance_totale, Decimal("99"))
+
 
 class PageAccessTest(TestCase):
     def test_accueil_ne_propose_que_connexion_ou_inscription(self):
@@ -73,6 +90,21 @@ class PageAccessTest(TestCase):
             with patch(
                 "config.health.connection.cursor",
                 side_effect=OperationalError("database unavailable"),
+            ):
+                response = self.client.get(reverse("health_check"))
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json(), {"status": "unavailable"})
+
+    def test_controle_sante_signale_un_schema_trajet_incomplet(self):
+        with self.assertLogs("config.health", level="ERROR"):
+            with patch(
+                "config.health.connection.introspection.get_table_description",
+                return_value=[
+                    SimpleNamespace(name=champ.column)
+                    for champ in Trajet._meta.local_concrete_fields
+                    if champ.name != "sens"
+                ],
             ):
                 response = self.client.get(reverse("health_check"))
 
@@ -290,6 +322,8 @@ class AdminDashboardTest(TestCase):
         self.assertRedirects(response, reverse("admin_incidents"))
         incident.refresh_from_db()
         self.assertTrue(incident.traite)
+        self.assertEqual(incident.traite_par, self.admin)
+        self.assertIsNotNone(incident.traite_le)
         self.assertNotContains(
             self.client.get(reverse("admin_incidents")),
             "Le trajet a subi un retard.",

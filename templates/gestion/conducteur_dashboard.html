@@ -11,16 +11,13 @@
         <div class="dashboard-actions">
             {% if vehicules %}
                 <a class="button button-secondary" href="{% url 'declarer_disponibilite' %}">Déclarer une disponibilité</a>
-                {% if disponibilites %}
-                    <a class="button" href="{% url 'publier_trajet' %}">Publier un trajet</a>
-                {% endif %}
             {% else %}
                 <a class="button" href="{% url 'ajouter_vehicule' %}">Ajouter un véhicule</a>
             {% endif %}
         </div>
     </div>
     {% if vehicules and not disponibilites %}
-        <div class="alert alert-info">Déclarez une disponibilité avant de publier un trajet.</div>
+        <div class="alert alert-info">Une fois la disponibilité enregistrée, le trajet est publié automatiquement.</div>
     {% elif not vehicules %}
         <div class="alert alert-info">Ajoutez d’abord un véhicule pour déclarer vos disponibilités et publier un trajet.</div>
     {% endif %}
@@ -30,7 +27,7 @@
             <span class="status-badge">{{ disponibilites|length }}</span>
         </div>
         {% for disponibilite in disponibilites %}
-            <p>{{ disponibilite.ligne.nom }} · {{ disponibilite.depart_prevu|date:"d/m/Y à H:i" }} · {{ disponibilite.vehicule }}</p>
+            <p>{{ disponibilite.ligne.nom }} · {{ disponibilite.variante.nom }} · {{ disponibilite.depart_prevu|date:"d/m/Y à H:i" }} · {{ disponibilite.vehicule }}</p>
         {% empty %}
             <p class="empty-state">Aucune disponibilité future.</p>
         {% endfor %}
@@ -46,7 +43,15 @@
         <article class="card">
             <h2>Mes trajets</h2>
             {% for trajet in trajets|slice:":5" %}
-                <p>{{ trajet }} · {{ trajet.places_disponibles }} place(s) restante(s)</p>
+                <div class="list-row">
+                    <span>{{ trajet }} · {{ trajet.places_disponibles }} place(s) restante(s)</span>
+                    {% if trajet.pk in trajets_a_demarrer %}
+                        <form method="post" action="{% url 'demarrer_trajet' trajet.pk %}">
+                            {% csrf_token %}
+                            <button class="button-small" type="submit">Démarrer le trajet</button>
+                        </form>
+                    {% endif %}
+                </div>
             {% empty %}
                 <p class="empty-state">Aucun trajet publié.</p>
             {% endfor %}
@@ -61,18 +66,26 @@
                     <span>{{ reservation.trajet }} · position {{ reservation.ordre_arrivee }}</span>
                 </div>
                 <div class="dashboard-actions">
-                    {% if not reservation.confirmation_conducteur and reservation.statut != "TERMINEE" %}
-                        <form method="post" action="{% url 'confirmer_prise' reservation.pk %}">
-                            {% csrf_token %}
-                            <button class="button-small" type="submit">Confirmer la prise en charge</button>
-                        </form>
+                    {% if reservation.trajet.statut == "OUVERT" or reservation.trajet.statut == "COMPLET" %}
+                        {% if not reservation.confirmation_conducteur and reservation.statut == "ATTRIBUEE" or not reservation.confirmation_conducteur and reservation.statut == "CONFIRMEE" %}
+                            <form method="post" action="{% url 'confirmer_prise' reservation.pk %}">
+                                {% csrf_token %}
+                                <button class="button-small" type="submit">Confirmer l’embarquement</button>
+                            </form>
+                        {% endif %}
                     {% endif %}
-                    {% if not reservation.paiement.confirmation_conducteur %}
+                    {% if reservation.prise_en_charge and not reservation.paiement.confirmation_conducteur %}
                         <form method="post" action="{% url 'confirmer_paiement' reservation.pk %}">
                             {% csrf_token %}
                             <button class="button-secondary" type="submit">Confirmer le paiement</button>
                         </form>
                     {% endif %}
+                    {% if reservation.paiement.confirme_le %}
+                        <span>Paiement confirmé.</span>
+                    {% else %}
+                        <span>Aucun paiement enregistré.</span>
+                    {% endif %}
+                    <a class="button button-secondary" href="{% url 'signaler_incident' reservation.pk %}">Signaler un incident</a>
                 </div>
             </div>
         {% empty %}<p class="empty-state">Aucune réservation reçue.</p>{% endfor %}

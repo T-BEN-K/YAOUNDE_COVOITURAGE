@@ -21,21 +21,40 @@
                 <p>{{ reservation_active.trajet.get_sens_display }}</p>
                 <p>{{ reservation_active.trajet.depart_prevu|date:"d/m/Y à H:i" }}</p>
                 <p>Position dans la réservation : {{ reservation_active.ordre_arrivee }}</p>
+                {% if reservation_active.itineraire_snapshot.etapes %}
+                    <p>Parcours : {{ reservation_active.itineraire_snapshot.etapes|join:" → " }}</p>
+                {% endif %}
+                <p>Conducteur : {{ reservation_active.itineraire_snapshot.conducteur|default:reservation_active.trajet.conducteur.username }}</p>
+                <p>Véhicule : {{ reservation_active.itineraire_snapshot.vehicule.marque|default:reservation_active.trajet.vehicule.marque }} {{ reservation_active.itineraire_snapshot.vehicule.modele|default:reservation_active.trajet.vehicule.modele }}</p>
+                <p>Montant : {{ reservation_active.prix }} FCFA</p>
             </article>
             <article class="card">
                 <h2>Actions</h2>
                 <div class="dashboard-actions">
-                    {% if not reservation_active.confirmation_passager %}
-                    <form method="post" action="{% url 'confirmer_prise' reservation_active.pk %}">
+                    {% if reservation_active.trajet.statut == "OUVERT" or reservation_active.trajet.statut == "COMPLET" %}
+                        {% if not reservation_active.confirmation_passager and reservation_active.statut == "ATTRIBUEE" or not reservation_active.confirmation_passager and reservation_active.statut == "CONFIRMEE" %}
+                        <form method="post" action="{% url 'confirmer_prise' reservation_active.pk %}">
+                            {% csrf_token %}
+                            <button type="submit">Confirmer ma présence</button>
+                        </form>
+                        {% endif %}
+                    {% endif %}
+                    {% if peut_annuler %}
+                    <form method="post" action="{% url 'annuler_reservation' reservation_active.pk %}">
                         {% csrf_token %}
-                        <button type="submit">Confirmer ma prise en charge</button>
+                        <button class="button-danger" type="submit">Annuler ma réservation</button>
                     </form>
                     {% endif %}
-                    {% if not reservation_active.paiement.confirmation_passager %}
+                    {% if reservation_active.prise_en_charge and not reservation_active.paiement.confirmation_passager %}
                     <form method="post" action="{% url 'confirmer_paiement' reservation_active.pk %}">
                         {% csrf_token %}
                         <button class="button-secondary" type="submit">Confirmer le paiement</button>
                     </form>
+                    {% endif %}
+                    {% if reservation_active.paiement.confirme_le %}
+                        <p>Paiement confirmé.</p>
+                    {% else %}
+                        <p>Aucun paiement enregistré.</p>
                     {% endif %}
                     <a class="button button-secondary" href="{% url 'signaler_incident' reservation_active.pk %}">Signaler un incident</a>
                 </div>

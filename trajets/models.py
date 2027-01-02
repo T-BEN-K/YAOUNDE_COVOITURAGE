@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.core.validators import MinValueValidator
 
 
 class Ligne(models.Model):
@@ -28,17 +29,38 @@ class Etape(models.Model):
 
 
 class Variante(models.Model):
+    class Sens(models.TextChoices):
+        ALLER = "ALLER", "Vers le Poste central"
+        RETOUR = "RETOUR", "Vers la localité"
+
     class Verification(models.TextChoices):
         A_VERIFIER = "A_VERIFIER", "À vérifier sur le terrain"
         DEVOIR = "DEVOIR", "Parcours cité dans le cahier"
 
     ligne = models.ForeignKey(Ligne, on_delete=models.CASCADE, related_name="variantes")
     nom = models.CharField(max_length=150)
+    sens = models.CharField(
+        max_length=10,
+        choices=Sens.choices,
+        default=Sens.ALLER,
+    )
     distance_totale = models.DecimalField(
         max_digits=6,
         decimal_places=2,
         null=True,
         blank=True,
+    )
+    duree_estimee_minutes = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
+    tarif = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0)],
     )
     active = models.BooleanField(default=True)
     verification = models.CharField(
@@ -118,6 +140,13 @@ class Disponibilite(models.Model):
         related_name="disponibilites",
     )
     ligne = models.ForeignKey(Ligne, on_delete=models.CASCADE, related_name="disponibilites")
+    variante = models.ForeignKey(
+        Variante,
+        on_delete=models.PROTECT,
+        related_name="disponibilites",
+        null=True,
+        blank=True,
+    )
     vehicule = models.ForeignKey(
         "vehicules.Vehicule",
         on_delete=models.CASCADE,
@@ -125,6 +154,7 @@ class Disponibilite(models.Model):
     )
     depart_prevu = models.DateTimeField()
     active = models.BooleanField(default=True)
+    cree_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["depart_prevu"]
@@ -134,6 +164,27 @@ class Disponibilite(models.Model):
                 name="uniq_disponibilite_conducteur_depart",
             ),
         ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+        if (
+            self.variante_id
+            and self.ligne_id
+            and self.variante.ligne_id != self.ligne_id
+        ):
+            raise ValidationError(
+                {"variante": "La variante doit appartenir à la ligne sélectionnée."}
+            )
+        if (
+            self.conducteur_id
+            and self.vehicule_id
+            and self.vehicule.conducteur_id != self.conducteur_id
+        ):
+            raise ValidationError(
+                {"vehicule": "Le véhicule doit appartenir au conducteur."}
+            )
 
     def __str__(self):
         return f"{self.conducteur.username} - {self.depart_prevu:%d/%m/%Y %H:%M}"
@@ -169,6 +220,8 @@ class Trajet(models.Model):
     places_disponibles = models.PositiveIntegerField()
     prix = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     statut = models.CharField(max_length=20, choices=Statut.choices, default=Statut.OUVERT)
+    commence_le = models.DateTimeField(null=True, blank=True)
+    termine_le = models.DateTimeField(null=True, blank=True)
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -179,3 +232,8 @@ class Trajet(models.Model):
 
     def __str__(self):
         return f"{self.ligne.nom} ({self.get_sens_display()}) - {self.depart_prevu:%d/%m/%Y %H:%M}"
+
+    def obtenir_etapes(self):
+        from .services import etapes_du_trajet
+
+        return etapes_du_trajet(self)

@@ -1,5 +1,8 @@
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
+from django.db import IntegrityError
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -12,7 +15,11 @@ from .forms import (
     ReservationForm,
 )
 from .models import Avis, EvaluationVehicule, Paiement, Reservation
-from .services import confirmer_prise_en_charge, creer_reservation
+from .services import (
+    annuler_reservation,
+    confirmer_prise_en_charge,
+    creer_reservation,
+)
 
 
 @login_required
@@ -30,6 +37,11 @@ def reserver(request, trajet_id):
                 return redirect("passager_dashboard")
             except ValueError as error:
                 form.add_error(None, str(error))
+            except IntegrityError:
+                form.add_error(
+                    None,
+                    "Une réservation active existe déjà pour ce compte.",
+                )
     else:
         form = ReservationForm()
     return render(
@@ -41,11 +53,37 @@ def reserver(request, trajet_id):
 
 @login_required
 @require_POST
+def annuler_reservation_view(request, reservation_id):
+    reservation = get_object_or_404(Reservation, pk=reservation_id)
+    if (
+        not request.user.est_passager()
+        or reservation.passager_id != request.user.pk
+    ):
+        messages.error(request, "Vous ne pouvez pas annuler cette réservation.")
+        return redirect("tableau_bord")
+    try:
+        annuler_reservation(reservation)
+    except ValueError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(
+            request,
+            "Réservation annulée; les places sont de nouveau disponibles.",
+        )
+    return redirect("passager_dashboard")
+
+
+@login_required
+@require_POST
 def confirmer_prise(request, reservation_id):
     reservation = get_object_or_404(Reservation, pk=reservation_id)
     if request.user not in (reservation.passager, reservation.trajet.conducteur):
+        messages.error(request, "Vous ne participez pas à cette réservation.")
         return redirect("tableau_bord")
-    confirmer_prise_en_charge(reservation, request.user)
+    try:
+        confirmer_prise_en_charge(reservation, request.user)
+    except ValueError as error:
+        messages.error(request, str(error))
     return redirect("tableau_bord")
 
 
@@ -54,18 +92,46 @@ def confirmer_prise(request, reservation_id):
 def confirmer_paiement(request, reservation_id):
     reservation = get_object_or_404(Reservation, pk=reservation_id)
     if request.user not in (reservation.passager, reservation.trajet.conducteur):
+        messages.error(request, "Vous ne participez pas à cette réservation.")
         return redirect("tableau_bord")
-    paiement, _ = Paiement.objects.get_or_create(
-        reservation=reservation,
-        defaults={"montant": reservation.prix},
-    )
-    if request.user == reservation.passager:
-        paiement.confirmation_passager = True
-    else:
-        paiement.confirmation_conducteur = True
-    if paiement.confirmation_passager and paiement.confirmation_conducteur:
-        paiement.confirme_le = timezone.now()
-    paiement.save()
+    with transaction.atomic():
+        reservation = Reservation.objects.select_for_update().get(
+            pk=reservation.pk,
+        )
+        if (
+            not reservation.prise_en_charge
+            or reservation.statut
+            not in {
+                Reservation.Statut.CONFIRMEE,
+                Reservation.Statut.EN_COURS,
+                Reservation.Statut.TERMINEE,
+            }
+        ):
+            messages.error(
+                request,
+                "Le paiement ne peut être confirmé qu'après la prise en charge.",
+            )
+            return redirect("tableau_bord")
+        paiement, _ = Paiement.objects.get_or_create(
+            reservation=reservation,
+            defaults={"montant": reservation.prix},
+        )
+        maintenant = timezone.now()
+        if request.user.pk == reservation.passager_id:
+            if not paiement.confirmation_passager:
+                paiement.confirmation_passager_le = maintenant
+            paiement.confirmation_passager = True
+        else:
+            if not paiement.confirmation_conducteur:
+                paiement.confirmation_conducteur_le = maintenant
+            paiement.confirmation_conducteur = True
+        if (
+            paiement.confirmation_passager
+            and paiement.confirmation_conducteur
+            and paiement.confirme_le is None
+        ):
+            paiement.confirme_le = maintenant
+        paiement.save()
     return redirect("tableau_bord")
 
 
